@@ -8,6 +8,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 enum class ThemeMode(val label: String) {
@@ -32,6 +33,7 @@ fun AttendanceTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val font = appFont
 
     val colorScheme = when {
         // Android 12+ → pull palette from the user's wallpaper
@@ -46,7 +48,7 @@ fun AttendanceTheme(
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        typography = AppTypography,          // was ExpressiveTypography
+        typography = remember(font) { appTypography(font) },
         shapes = ExpressiveShapes,
         content = content,
     )

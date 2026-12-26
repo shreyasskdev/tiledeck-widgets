@@ -1,6 +1,8 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
 import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
+import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -114,6 +116,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
 
+        appFont = AppFont.from(AttendancePrefs(this).getFont())
         setContent {
             val prefs = remember { AttendancePrefs(this) }
             var themeMode by remember { mutableStateOf(ThemeMode.from(prefs.getThemeMode())) }
@@ -723,6 +726,13 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                                     },
                                     themeMode = themeMode,
                                     onThemeModeChange = onThemeModeChange,
+                                    onFontChange = { new ->
+                                        // Saved first: a widget drawn in between reads the saved font.
+                                        prefs.saveFont(new.name)
+                                        appFont = new
+                                        val appContext = context.applicationContext
+                                        AppScope.scope.launch { refreshAttendanceWidgets(appContext) }
+                                    },
                                     refreshInterval = refreshInterval,
                                     onIntervalSelected = { minutes ->
                                         refreshInterval = minutes

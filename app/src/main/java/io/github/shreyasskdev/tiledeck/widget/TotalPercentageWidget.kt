@@ -37,11 +37,12 @@ import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
 import io.github.shreyasskdev.tiledeck.ui.MainActivity
+import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
+import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 
 val TOTAL_WIDGET_UPDATE_KEY = longPreferencesKey("total_widget_update_timestamp")
 
@@ -70,6 +71,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
 
             val prefs = remember(updateTime) { AttendancePrefs(appContext) }
             val hasCredentials = prefs.hasCredentials()
+            appFont = AppFont.from(prefs.getFont())
             val result = if (hasCredentials) prefs.getLastResultForDisplay() else null
 
             GlanceTheme {
@@ -87,6 +89,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
         provideContent {
             val prefs = AttendancePrefs(appContext)
             val hasCredentials = prefs.hasCredentials()
+            appFont = AppFont.from(prefs.getFont())
             val result = if (hasCredentials) prefs.getLastResultForDisplay() else null
 
             GlanceTheme {
@@ -129,7 +132,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
             contentAlignment = Alignment.Center
         ) {
             if (!hasCredentials || result == null) {
-                Text(
+                WidgetText(
                     text = "Tap to\nset up",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurfaceVariant,
@@ -152,7 +155,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
+                    WidgetText(
                         text = "ATTENDANCE",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurfaceVariant,
@@ -164,7 +167,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
 
                     Spacer(modifier = GlanceModifier.height(4.dp))
 
-                    Text(
+                    WidgetText(
                         text = "${percent.toInt()}%",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
@@ -183,7 +186,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
+                        WidgetText(
                             text = statusLabel,
                             style = TextStyle(
                                 color = badgeFg,

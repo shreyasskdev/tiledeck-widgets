@@ -55,7 +55,6 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.shreyasskdev.tiledeck.R
@@ -65,6 +64,8 @@ import io.github.shreyasskdev.tiledeck.data.TimetableDayResult
 import io.github.shreyasskdev.tiledeck.data.TimetableResult
 import io.github.shreyasskdev.tiledeck.data.TimetableSubjectResult
 import io.github.shreyasskdev.tiledeck.ui.MainActivity
+import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
+import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -143,6 +144,7 @@ class TimetableWidget : GlanceAppWidget() {
             val attendanceSubjects = attendanceResult?.subjects.orEmpty()
             val overallPercent = attendanceResult?.overallPercent
             val hasCredentials = prefs.hasCredentials()
+            appFont = AppFont.from(prefs.getFont())
 
             GlanceTheme {
                 WidgetContent(hasCredentials, timetable, subjectNameOverrides, useCustomNames, attendanceSubjects, overallPercent, prefs.getCutoffs().safe)
@@ -471,14 +473,14 @@ private fun CenteredMessage(stretched: Boolean, header: String?, message: String
         contentAlignment = Alignment.Center
     ) {
         if (stretched || header == null) {
-            Text(
+            WidgetText(
                 text = if (header != null) "$header  •  $message" else message,
                 style = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 12.sp),
                 maxLines = 1
             )
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
+                WidgetText(
                     header,
                     style = TextStyle(
                         color = GlanceTheme.colors.onBackground,
@@ -487,7 +489,7 @@ private fun CenteredMessage(stretched: Boolean, header: String?, message: String
                     )
                 )
                 Spacer(modifier = GlanceModifier.height(6.dp))
-                Text(
+                WidgetText(
                     message,
                     style = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 11.sp)
                 )
@@ -553,7 +555,7 @@ private fun StretchPill(spec: PillSpec, modifier: GlanceModifier, shapeRes: Int)
         shapeRes = shapeRes
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
+            WidgetText(
                 compact(spec.label, 5),
                 style = TextStyle(
                     color = colors.fg,
@@ -574,7 +576,7 @@ private fun StretchPill(spec: PillSpec, modifier: GlanceModifier, shapeRes: Int)
                             .padding(horizontal = 4.dp, vertical = 1.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
+                        WidgetText(
                             if (spec.state == PeriodState.Next) "NEXT" else "NOW",
                             style = TextStyle(
                                 color = GlanceTheme.colors.onPrimaryContainer,
@@ -592,7 +594,7 @@ private fun StretchPill(spec: PillSpec, modifier: GlanceModifier, shapeRes: Int)
                         )
                         Spacer(modifier = GlanceModifier.width(2.dp))
                     }
-                    Text(
+                    WidgetText(
                         spec.time,
                         style = TextStyle(
                             color = colors.fg,
@@ -680,7 +682,7 @@ private fun BloomLayout(
                     .padding(horizontal = 7.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
+                WidgetText(
                     "$day • ${branch.substringBefore(" ")}",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSecondaryContainer,
@@ -701,11 +703,12 @@ private fun BloomLayout(
                 Image(
                     provider = ImageProvider(shapeBitmap),
                     contentDescription = null,
+                    colorFilter = ColorFilter.tint(GlanceTheme.colors.primaryContainer),
                     modifier = GlanceModifier.fillMaxSize()
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
+                        WidgetText(
                             "$got",
                             style = TextStyle(
                                 color = shapeTextColor,
@@ -715,8 +718,9 @@ private fun BloomLayout(
                             ),
                             maxLines = 1
                         )
-                        Text(
+                        WidgetText(
                             "/$total",
+                            lift = 3.dp,
                             style = TextStyle(
                                 color = shapeTextColor,
                                 fontSize = 10.sp,
@@ -726,7 +730,7 @@ private fun BloomLayout(
                             maxLines = 1
                         )
                     }
-                    Text(
+                    WidgetText(
                         "GOT",
                         style = TextStyle(
                             color = shapeTextColor,
@@ -753,7 +757,7 @@ private fun BloomLayout(
                         .padding(horizontal = 5.dp, vertical = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    WidgetText(
                         "%.0f%% overall".format(overallPercent),
                         style = TextStyle(
                             color = if (good) GlanceTheme.colors.onTertiaryContainer
@@ -840,7 +844,7 @@ private fun BloomPill(spec: PillSpec, modifier: GlanceModifier, shapeRes: Int) {
                             .padding(horizontal = 5.dp, vertical = 1.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
+                        WidgetText(
                             if (spec.state == PeriodState.Next) "NEXT" else "NOW",
                             style = TextStyle(
                                 color = GlanceTheme.colors.onPrimaryContainer,
@@ -858,7 +862,7 @@ private fun BloomPill(spec: PillSpec, modifier: GlanceModifier, shapeRes: Int) {
                 }
             }
 
-            Text(
+            WidgetText(
                 compact(spec.label, 8),
                 style = TextStyle(
                     color = colors.fg,
@@ -867,7 +871,7 @@ private fun BloomPill(spec: PillSpec, modifier: GlanceModifier, shapeRes: Int) {
                 ),
                 maxLines = 1
             )
-            Text(
+            WidgetText(
                 spec.time,
                 style = TextStyle(
                     color = colors.fg,

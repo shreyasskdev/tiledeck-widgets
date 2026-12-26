@@ -5,11 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
@@ -25,6 +21,7 @@ import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.PreviewSizeMode
@@ -52,14 +49,16 @@ import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
 import io.github.shreyasskdev.tiledeck.data.Cutoffs
 import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
 import io.github.shreyasskdev.tiledeck.ui.MainActivity
+import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
+import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 
 val ATTENDANCE_WIDGET_UPDATE_KEY = longPreferencesKey("widget_update_timestamp")
 
@@ -86,6 +85,9 @@ class AttendanceWidget : GlanceAppWidget() {
             )
         )
 
+    /** Labels in Inter are wrapped by hand, which needs the real width. */
+    override val sizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appContext = context.applicationContext
 
@@ -97,6 +99,7 @@ class AttendanceWidget : GlanceAppWidget() {
             val result = prefs.getLastResultForDisplay()
             val updatedText = prefs.getLastUpdatedText()
             val hasCredentials = prefs.hasCredentials()
+            appFont = AppFont.from(prefs.getFont())
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
 
@@ -119,6 +122,7 @@ class AttendanceWidget : GlanceAppWidget() {
             val result = prefs.getLastResultForDisplay()
             val updatedText = prefs.getLastUpdatedText()
             val hasCredentials = prefs.hasCredentials()
+            appFont = AppFont.from(prefs.getFont())
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
 
@@ -153,7 +157,7 @@ class AttendanceWidget : GlanceAppWidget() {
                         .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    WidgetText(
                         "Tap to set up",
                         style = TextStyle(color = GlanceTheme.colors.onBackground, fontSize = 12.sp)
                     )
@@ -247,7 +251,6 @@ class AttendanceWidget : GlanceAppWidget() {
         modifier: GlanceModifier
     ) {
         val statusLabel = if (overallPercent >= cutoffs.safe) "On Track" else "Low"
-        val labelColor = GlanceTheme.colors.primaryContainer.getColor(LocalContext.current)
         val labelColorProvider = GlanceTheme.colors.primaryContainer
 
         Box(
@@ -267,14 +270,14 @@ class AttendanceWidget : GlanceAppWidget() {
                     RotatedText(
                         text = "SUMMARY",
                         fontSize = 12.sp,
-                        color = labelColor,
+                        color = labelColorProvider,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = GlanceModifier.width(4.dp))
                     RotatedText(
                         text = "ATTENDANCE",
                         fontSize = 12.sp,
-                        color = labelColor,
+                        color = labelColorProvider,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -282,7 +285,7 @@ class AttendanceWidget : GlanceAppWidget() {
                 Spacer(modifier = GlanceModifier.defaultWeight())
 
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
+                    WidgetText(
                         "%.0f".format(overallPercent),
                         style = TextStyle(
                             color = labelColorProvider,
@@ -291,8 +294,9 @@ class AttendanceWidget : GlanceAppWidget() {
                             fontFamily = FontFamily.Serif
                         )
                     )
-                    Text(
+                    WidgetText(
                         "%",
+                        lift = 4.dp,
                         style = TextStyle(
                             color = labelColorProvider,
                             fontSize = 16.sp,
@@ -301,14 +305,15 @@ class AttendanceWidget : GlanceAppWidget() {
                         )
                     )
                 }
-                Text(
+                WidgetText(
                     statusLabel,
                     style = TextStyle(color = labelColorProvider, fontSize = 10.sp)
                 )
                 Spacer(modifier = GlanceModifier.height(4.dp))
-                Text(
+                WidgetText(
                     updatedText,
-                    style = TextStyle(color = labelColorProvider, fontSize = 7.sp)
+                    style = TextStyle(color = labelColorProvider, fontSize = 7.sp),
+                    maxWidth = 64.dp,
                 )
             }
         }
@@ -318,18 +323,14 @@ class AttendanceWidget : GlanceAppWidget() {
     private fun RotatedText(
         text: String,
         fontSize: TextUnit,
-        color: Color,
+        color: ColorProvider,
         fontWeight: FontWeight = FontWeight.Normal,
     ) {
         val context = LocalContext.current
         val density = context.resources.displayMetrics.density
         val scaledDensity = context.resources.displayMetrics.scaledDensity
 
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color.toArgb()
-            textSize = fontSize.value * scaledDensity
-            typeface = if (fontWeight == FontWeight.Bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        }
+        val paint = widgetTextPaint(context, fontSize.value * scaledDensity, fontWeight.value)
 
         val textWidth = paint.measureText(text).toInt().coerceAtLeast(1)
         val fm = paint.fontMetrics
@@ -349,6 +350,7 @@ class AttendanceWidget : GlanceAppWidget() {
             provider = ImageProvider(rotated),
             contentDescription = text,
             contentScale = ContentScale.Fit,
+            colorFilter = ColorFilter.tint(color),
             modifier = GlanceModifier.size(widthDp, heightDp)
         )
     }
@@ -363,6 +365,9 @@ class AttendanceWidget : GlanceAppWidget() {
         isTopRight: Boolean = false,
         isBottomRight: Boolean = false
     ) {
+        // What is left of the widget's width after the summary card, gaps, padding and the number.
+        val numberWidth = 12.5.dp * "%.0f".format(subject.percent).length
+        val labelWidth = ((LocalSize.current.width - 114.dp) / 2 - 24.dp - numberWidth).coerceAtLeast(44.dp)
         val backgroundDrawable = when {
             isTopRight && isBottomRight -> R.drawable.bg_card_outer_top_bottom_right
             isTopRight -> R.drawable.bg_card_outer_top_right
@@ -402,21 +407,23 @@ class AttendanceWidget : GlanceAppWidget() {
                     modifier = GlanceModifier.defaultWeight(),
                     horizontalAlignment = Alignment.Start
                 ) {
-                    Text(
+                    WidgetText(
                         subject.code,
                         style = TextStyle(color = onBackground, fontSize = 8.sp)
                     )
-                    Text(
+                    WidgetText(
                         label,
                         style = TextStyle(
                             color = onBackground,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
-                        )
+                        ),
+                        maxLines = 3,
+                        maxWidth = labelWidth,
                     )
                 }
                 Spacer(modifier = GlanceModifier.width(4.dp))
-                Text(
+                WidgetText(
                     "%.0f".format(subject.percent),
                     style = TextStyle(
                         color = onBackground,
