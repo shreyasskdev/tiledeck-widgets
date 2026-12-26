@@ -139,6 +139,12 @@ class AttendancePrefs(context: Context) {
 
     fun getThemeMode(): String? = prefs.getString(KEY_THEME_MODE, null)
 
+    fun saveFont(name: String) {
+        prefs.edit().putString(KEY_FONT, name).commit()   // synchronous
+    }
+
+    fun getFont(): String? = prefs.getString(KEY_FONT, null)
+
     fun saveDisplayName(name: String) {
         prefs.edit().putString(KEY_DISPLAY_NAME, name).commit()   // synchronous
     }
@@ -175,6 +181,7 @@ class AttendancePrefs(context: Context) {
         const val KEY_CUTOFF_EXCELLENT = "cutoff_excellent"
         const val KEY_INCLUDE_DUTY_LEAVE = "include_duty_leave"
         const val KEY_THEME_MODE = "theme_mode"
+        const val KEY_FONT = "font"
         const val KEY_DISPLAY_NAME = "display_name"
         const val CACHE_PREFIX = "cache_"
 
