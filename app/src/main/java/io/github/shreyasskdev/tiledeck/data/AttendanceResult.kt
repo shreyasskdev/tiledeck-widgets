@@ -94,5 +94,7 @@ data class AttendanceResult(
 }
 
 class InvalidCredentialsException : Exception("Invalid username or password")
+/** Etlab refused the login and said why. */
+class LoginRejectedException(message: String) : Exception(message)
 class SessionExpiredException : Exception("Etlab session expired")
 class ParsingException(message: String) : Exception(message)

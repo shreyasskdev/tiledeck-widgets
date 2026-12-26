@@ -153,7 +153,7 @@ fun parseEtlabDate(raw: String): LocalDate? = runCatching {
     }
 }.getOrNull()
 
-private fun plainText(html: String): String = html
+internal fun plainText(html: String): String = html
     .replace(Regex("(?i)<br\\s*/?>|</p>|</li>|</div>"), "\n")
     .replace(Regex("<[^>]+>"), "")
     .replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")

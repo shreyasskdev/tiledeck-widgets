@@ -21,7 +21,7 @@ import java.time.LocalDate
  * open-source `retlab` project (github.com/dcdunkan/retlab /
  * github.com/dcdunkan/retlab-generate).
  */
-class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
+class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : EtlabSource {
 
     data class FetchResult(val attendance: AttendanceResult, val timetable: TimetableResult? = null)
     private data class StudentProfile(val semesterId: String)
@@ -36,7 +36,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
-    suspend fun fetchAttendance(username: String, password: String): FetchResult =
+    override suspend fun fetchAttendance(username: String, password: String): FetchResult =
         withContext(Dispatchers.IO) {
             val login = login(username, password)
             val accessToken = login.accessToken
@@ -50,7 +50,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
         }
 
     /** Every recorded period of one month, for the calendar. */
-    suspend fun fetchMonth(username: String, password: String, year: Int, month: Int): MonthAttendance =
+    override suspend fun fetchMonth(username: String, password: String, year: Int, month: Int): MonthAttendance =
         withSession(username, password) { s ->
             val payload = JSONObject()
                 .put("month", month.toString())
@@ -63,7 +63,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
         }
 
     /** Assignments and this semester's marks. */
-    suspend fun fetchCoursework(username: String, password: String): Coursework =
+    override suspend fun fetchCoursework(username: String, password: String): Coursework =
         withSession(username, password) { s ->
             val assignments = Coursework.assignmentsFromEtlab(
                 postForObject(
@@ -176,7 +176,12 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
 
             if (!loggedIn || accessToken.isBlank()) {
                 val serverError = json.optString("error", "").takeIf { it.isNotBlank() }
-                if (serverError != null) throw ParsingException(serverError)
+                if (serverError != null) {
+                    // Such a message is about the app or the server, not about this login.
+                    val aboutApp = Regex("update|upgrade|discontinu|maintenance|version", RegexOption.IGNORE_CASE)
+                    throw if (aboutApp.containsMatchIn(serverError)) ParsingException(serverError)
+                    else LoginRejectedException(serverError)
+                }
                 throw InvalidCredentialsException()
             }
 
