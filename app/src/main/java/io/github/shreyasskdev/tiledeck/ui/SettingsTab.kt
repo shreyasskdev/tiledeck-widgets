@@ -3,7 +3,9 @@
 package io.github.shreyasskdev.tiledeck.ui
 
 import kotlin.math.roundToInt
+import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
 import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
+import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 import io.github.shreyasskdev.tiledeck.data.Cutoffs
 import androidx.compose.material3.rememberRangeSliderState
 import androidx.compose.material3.RangeSlider
@@ -113,6 +115,7 @@ internal fun SettingsTab(
     onCutoffsChange: (Cutoffs) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onFontChange: (AppFont) -> Unit,
     refreshInterval: Long,
     onIntervalSelected: (Long) -> Unit,
     onOpenAbout: () -> Unit,
@@ -144,10 +147,11 @@ internal fun SettingsTab(
 
         item {
             Section("Personal") {
-                TileColumn(count = 3) { index, position ->
+                TileColumn(count = 4) { index, position ->
                     when (index) {
                         0 -> NameCard(displayName, onDisplayNameChange, groupShape(position))
                         1 -> CutoffsCard(cutoffs, onCutoffsChange, groupShape(position))
+                        2 -> FontCard(appFont, onFontChange, groupShape(position))
                         else -> ThemeCard(themeMode, onThemeModeChange, groupShape(position))
                     }
                 }
@@ -492,6 +496,14 @@ private fun CutoffsCard(cutoffs: Cutoffs, onChange: (Cutoffs) -> Unit, shape: Sh
             },
             onValueChangeFinished = { onChange(Cutoffs(range.startValue.roundToInt(), range.endValue.roundToInt())) },
         )
+    }
+}
+
+@Composable
+private fun FontCard(font: AppFont, onChange: (AppFont) -> Unit, shape: Shape) {
+    AppCard(shape = shape) {
+        CardHeading("Font", "Widgets keep their original look with Google Sans Flex.")
+        ConnectedChoice(AppFont.entries.map { it to it.label }, font, onChange)
     }
 }
 

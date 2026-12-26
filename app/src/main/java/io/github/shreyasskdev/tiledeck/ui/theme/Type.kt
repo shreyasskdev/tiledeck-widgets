@@ -28,17 +28,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
-import io.github.shreyasskdev.tiledeck.R
 
 /**
- * Creates a Google Sans Flex [Font] with specific variable font axes:
- * - weight ('wght'): 100..1000
+ * Creates a [Font] from the chosen [AppFont] with specific variable font axes:
+ * - weight ('wght'): 100..[AppFont.maxWeight]
  * - rond ('ROND'): 0..100 (corner roundness)
- * - grad ('GRAD'): -200..150 (font grade / contrast)
- * - opsz ('opsz'): 6..144 (optical size)
- * - wdth ('wdth'): 25..150 (font width / expansion)
+ * - grad ('GRAD'): font grade; neither bundled font has it
+ * - opsz ('opsz'): 8..48 (optical size)
+ * - wdth ('wdth'): 75..120 (font width / expansion)
  * - slnt ('slnt'): -10..0 (slant / italic)
  */
 @OptIn(ExperimentalTextApi::class)
@@ -49,11 +49,12 @@ fun flexFont(
     opsz: Float = 16f,
     wdth: Float = 100f,
     slnt: Float = 0f,
+    font: AppFont = appFont,
 ) = Font(
-    resId = R.font.google_sans_flex,
+    resId = font.resId,
     weight = weight,
     variationSettings = FontVariation.Settings(
-        FontVariation.weight(weight.weight),
+        FontVariation.weight(weight.weight.coerceIn(100, font.maxWeight)),
         FontVariation.Setting("ROND", rond.coerceIn(0f, 100f)),
         FontVariation.Setting("GRAD", grad.coerceIn(-200f, 150f)),
         FontVariation.Setting("opsz", opsz.coerceIn(6f, 144f)),
@@ -62,32 +63,12 @@ fun flexFont(
     )
 )
 
-/**
- * Full-spectrum Google Sans Flex FontFamily with default fully rounded ('ROND' = 100f) settings
- * adhering to Material 3 Expressive design standards.
- */
-val AppFontFamily = FontFamily(
-    flexFont(FontWeight.Thin),
-    flexFont(FontWeight.ExtraLight),
-    flexFont(FontWeight.Light),
-    flexFont(FontWeight.Normal),
-    flexFont(FontWeight.Medium),
-    flexFont(FontWeight.SemiBold),
-    flexFont(FontWeight.Bold),
-    flexFont(FontWeight.ExtraBold),
-    flexFont(FontWeight.Black),
+/** Every weight of [font], fully rounded where the font supports it. */
+private fun fontFamily(font: AppFont, opsz: Float = 16f) = FontFamily(
+    (100..900 step 100).map { flexFont(FontWeight(it), opsz = opsz, font = font) }
 )
 
-/**
- * Generates a dynamic [FontFamily] using Google Sans Flex variable axes:
- * - [weight]: 100..1000 ('wght')
- * - [rond]: 0..100 ('ROND' corner roundness)
- * - [grad]: -200..150 ('GRAD' grade for contrast / visual weight tuning)
- * - [opsz]: 6..144 ('opsz' optical sizing)
- * - [wdth]: 25..150 ('wdth' font width / expansion)
- * - [slnt]: -10..0 ('slnt' font slant / angle)
- */
-@OptIn(ExperimentalTextApi::class)
+/** Generates a dynamic [FontFamily]; see [flexFont] for the axes. */
 fun flexFontFamily(
     weight: Int = 400,
     rond: Float = 100f,
@@ -95,23 +76,11 @@ fun flexFontFamily(
     opsz: Float = 16f,
     wdth: Float = 100f,
     slnt: Float = 0f,
-): FontFamily = FontFamily(
-    Font(
-        resId = R.font.google_sans_flex,
-        weight = FontWeight(weight.coerceIn(100, 1000)),
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight.coerceIn(100, 1000)),
-            FontVariation.Setting("ROND", rond.coerceIn(0f, 100f)),
-            FontVariation.Setting("GRAD", grad.coerceIn(-200f, 150f)),
-            FontVariation.Setting("opsz", opsz.coerceIn(6f, 144f)),
-            FontVariation.Setting("wdth", wdth.coerceIn(25f, 150f)),
-            FontVariation.Setting("slnt", slnt.coerceIn(-10f, 0f)),
-        )
-    )
-)
+    font: AppFont = appFont,
+): FontFamily = FontFamily(flexFont(FontWeight(weight.coerceIn(100, 1000)), rond, grad, opsz, wdth, slnt, font))
 
 /**
- * Remembers a dynamic Google Sans Flex [FontFamily] with quantized values for smooth composition.
+ * Remembers a dynamic [FontFamily] with quantized values for smooth composition.
  */
 @Composable
 fun rememberFlexFontFamily(
@@ -122,20 +91,21 @@ fun rememberFlexFontFamily(
     wdth: Float = 100f,
     slnt: Float = 0f,
 ): FontFamily {
-    val qWeight = weight.coerceIn(100, 1000)
+    val font = appFont
+    val qWeight = weight.coerceIn(100, font.maxWeight)
     val qRond = (rond.coerceIn(0f, 100f) * 2f).toInt() / 2f
     val qGrad = (grad.coerceIn(-200f, 150f) * 2f).toInt() / 2f
     val qOpsz = (opsz.coerceIn(6f, 144f) * 2f).toInt() / 2f
     val qWdth = (wdth.coerceIn(25f, 150f) * 2f).toInt() / 2f
     val qSlnt = (slnt.coerceIn(-10f, 0f) * 2f).toInt() / 2f
 
-    return remember(qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt) {
-        flexFontFamily(qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt)
+    return remember(font, qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt) {
+        flexFontFamily(qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt, font)
     }
 }
 
 /**
- * A Material 3 Expressive text component that animates all Google Sans Flex variable font axes
+ * A Material 3 Expressive text component that animates all variable font axes
  * (weight, rond, grad, opsz, wdth, slnt) simultaneously using spring physics.
  */
 @Composable
@@ -334,43 +304,62 @@ fun FlexText(
 
 private val base = Typography()
 
-private fun TextStyle.scaled(factor: Float = 0.88f): TextStyle {
-    val newFontSize = if (fontSize.isSp) (fontSize.value * factor).sp else fontSize
-    val newLineHeight = if (lineHeight.isSp) (lineHeight.value * factor).sp else lineHeight
-    return copy(fontFamily = AppFontFamily, fontSize = newFontSize, lineHeight = newLineHeight)
+/** Inter has a tighter cut for sizes from here up. */
+private const val DISPLAY_SIZE_SP = 19f
+
+fun appTypography(font: AppFont): Typography {
+    val text = if (font == AppFont.Inter) fontFamily(font, opsz = 14f) else fontFamily(font)
+    val display = if (font == AppFont.Inter) fontFamily(font, opsz = 32f) else text
+
+    fun TextStyle.scaled(factor: Float = 0.88f): TextStyle {
+        val newFontSize = if (fontSize.isSp) (fontSize.value * factor).sp else fontSize
+        val newLineHeight = if (lineHeight.isSp) (lineHeight.value * factor).sp else lineHeight
+        val large = newFontSize.isSp && newFontSize.value >= DISPLAY_SIZE_SP
+        return copy(
+            fontFamily = if (large) display else text,
+            fontSize = newFontSize,
+            lineHeight = newLineHeight,
+            // Material's spacing is tuned for Roboto; Inter is already spaced for its size.
+            letterSpacing = when {
+                font != AppFont.Inter -> letterSpacing
+                large -> (-0.01).em
+                else -> 0.em
+            },
+        )
+    }
+
+    return Typography(
+        displayLarge = base.displayLarge.scaled(),
+        displayMedium = base.displayMedium.scaled(),
+        displaySmall = base.displaySmall.scaled(),
+        headlineLarge = base.headlineLarge.scaled(),
+        headlineMedium = base.headlineMedium.scaled(),
+        headlineSmall = base.headlineSmall.scaled(),
+        titleLarge = base.titleLarge.scaled(),
+        titleMedium = base.titleMedium.scaled(),
+        titleSmall = base.titleSmall.scaled(),
+        bodyLarge = base.bodyLarge.scaled(),
+        bodyMedium = base.bodyMedium.scaled(),
+        bodySmall = base.bodySmall.scaled(),
+        labelLarge = base.labelLarge.scaled(),
+        labelMedium = base.labelMedium.scaled(),
+        labelSmall = base.labelSmall.scaled(),
+
+        // Expressive emphasized styles.
+        displayLargeEmphasized = base.displayLargeEmphasized.scaled(),
+        displayMediumEmphasized = base.displayMediumEmphasized.scaled(),
+        displaySmallEmphasized = base.displaySmallEmphasized.scaled(),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.scaled(),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.scaled(),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.scaled(),
+        titleLargeEmphasized = base.titleLargeEmphasized.scaled(),
+        titleMediumEmphasized = base.titleMediumEmphasized.scaled(),
+        titleSmallEmphasized = base.titleSmallEmphasized.scaled(),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.scaled(),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.scaled(),
+        bodySmallEmphasized = base.bodySmallEmphasized.scaled(),
+        labelLargeEmphasized = base.labelLargeEmphasized.scaled(),
+        labelMediumEmphasized = base.labelMediumEmphasized.scaled(),
+        labelSmallEmphasized = base.labelSmallEmphasized.scaled(),
+    )
 }
-
-val AppTypography = Typography(
-    displayLarge = base.displayLarge.scaled(),
-    displayMedium = base.displayMedium.scaled(),
-    displaySmall = base.displaySmall.scaled(),
-    headlineLarge = base.headlineLarge.scaled(),
-    headlineMedium = base.headlineMedium.scaled(),
-    headlineSmall = base.headlineSmall.scaled(),
-    titleLarge = base.titleLarge.scaled(),
-    titleMedium = base.titleMedium.scaled(),
-    titleSmall = base.titleSmall.scaled(),
-    bodyLarge = base.bodyLarge.scaled(),
-    bodyMedium = base.bodyMedium.scaled(),
-    bodySmall = base.bodySmall.scaled(),
-    labelLarge = base.labelLarge.scaled(),
-    labelMedium = base.labelMedium.scaled(),
-    labelSmall = base.labelSmall.scaled(),
-
-    // Expressive emphasized styles.
-    displayLargeEmphasized = base.displayLargeEmphasized.scaled(),
-    displayMediumEmphasized = base.displayMediumEmphasized.scaled(),
-    displaySmallEmphasized = base.displaySmallEmphasized.scaled(),
-    headlineLargeEmphasized = base.headlineLargeEmphasized.scaled(),
-    headlineMediumEmphasized = base.headlineMediumEmphasized.scaled(),
-    headlineSmallEmphasized = base.headlineSmallEmphasized.scaled(),
-    titleLargeEmphasized = base.titleLargeEmphasized.scaled(),
-    titleMediumEmphasized = base.titleMediumEmphasized.scaled(),
-    titleSmallEmphasized = base.titleSmallEmphasized.scaled(),
-    bodyLargeEmphasized = base.bodyLargeEmphasized.scaled(),
-    bodyMediumEmphasized = base.bodyMediumEmphasized.scaled(),
-    bodySmallEmphasized = base.bodySmallEmphasized.scaled(),
-    labelLargeEmphasized = base.labelLargeEmphasized.scaled(),
-    labelMediumEmphasized = base.labelMediumEmphasized.scaled(),
-    labelSmallEmphasized = base.labelSmallEmphasized.scaled(),
-)
