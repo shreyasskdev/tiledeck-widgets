@@ -26,6 +26,7 @@ class AttendancePrefs(context: Context) {
     // ── Credentials ──────────────────────────────────────────────────────────
 
     fun saveCredentials(username: String, password: String) {
+        if (username != getUsername()) clearCache()
         prefs.edit()
             .putString(KEY_USERNAME, username)
             .putString(KEY_PASSWORD, password)
@@ -109,6 +110,55 @@ class AttendancePrefs(context: Context) {
     fun getRefreshIntervalMinutes(): Long =
         prefs.getLong(KEY_REFRESH_INTERVAL, 60L) // Default 60 mins (1 hour)
 
+    // ── Tweaks ────────────────────────────────────────────────────────────────
+
+    fun saveCutoffs(cutoffs: Cutoffs) {
+        prefs.edit()
+            .putInt(KEY_CUTOFF_SAFE, cutoffs.safe)
+            .putInt(KEY_CUTOFF_EXCELLENT, cutoffs.excellent)
+            .commit()   // synchronous
+    }
+
+    fun getCutoffs(): Cutoffs = Cutoffs(
+        safe = prefs.getInt(KEY_CUTOFF_SAFE, 75),
+        excellent = prefs.getInt(KEY_CUTOFF_EXCELLENT, 85),
+    )
+
+    fun saveIncludeDutyLeave(include: Boolean) {
+        prefs.edit().putBoolean(KEY_INCLUDE_DUTY_LEAVE, include).commit()   // synchronous
+    }
+
+    fun getIncludeDutyLeave(): Boolean = prefs.getBoolean(KEY_INCLUDE_DUTY_LEAVE, false)
+
+    /** The last result the way the user wants to see it. Use this for anything on screen. */
+    fun getLastResultForDisplay(): AttendanceResult? = getLastResult()?.view(getIncludeDutyLeave())
+
+    fun saveThemeMode(name: String) {
+        prefs.edit().putString(KEY_THEME_MODE, name).commit()   // synchronous
+    }
+
+    fun getThemeMode(): String? = prefs.getString(KEY_THEME_MODE, null)
+
+    fun saveDisplayName(name: String) {
+        prefs.edit().putString(KEY_DISPLAY_NAME, name).commit()   // synchronous
+    }
+
+    fun getDisplayName(): String = prefs.getString(KEY_DISPLAY_NAME, null).orEmpty()
+
+    // ── Cached pages (calendar months, assignments, results) ──────────────────
+
+    fun saveCache(key: String, json: String) {
+        prefs.edit().putString(CACHE_PREFIX + key, json).commit()   // synchronous
+    }
+
+    fun getCache(key: String): String? = prefs.getString(CACHE_PREFIX + key, null)
+
+    /** Another account's pages must never show up after switching users. */
+    fun clearCache() {
+        val editor = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(CACHE_PREFIX) }.forEach { editor.remove(it) }
+        editor.commit()
+    }
 
     private companion object {
         const val PREFS_FILE = "etlab_attendance_prefs"
@@ -121,6 +171,12 @@ class AttendancePrefs(context: Context) {
         const val KEY_SUBJECT_NAMES = "subject_names"
         const val KEY_USE_CUSTOM_NAMES = "use_custom_names"
         const val KEY_REFRESH_INTERVAL = "refresh_interval_minutes"
+        const val KEY_CUTOFF_SAFE = "cutoff_safe"
+        const val KEY_CUTOFF_EXCELLENT = "cutoff_excellent"
+        const val KEY_INCLUDE_DUTY_LEAVE = "include_duty_leave"
+        const val KEY_THEME_MODE = "theme_mode"
+        const val KEY_DISPLAY_NAME = "display_name"
+        const val CACHE_PREFIX = "cache_"
 
         // Volatile because it may be touched from Activity + Worker + Glance
         // threads. Double-checked locking keeps us to one instance per process.

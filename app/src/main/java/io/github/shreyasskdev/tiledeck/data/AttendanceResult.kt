@@ -9,7 +9,10 @@ data class SubjectAttendance(
     val name: String,
     val present: Int,
     val total: Int,
-    val percent: Double
+    val percent: Double,
+    /** The same counts with duty leave counted as attended. Null when Etlab didn't send them. */
+    val dutyPresent: Int? = null,
+    val dutyTotal: Int? = null,
 )
 
 data class AttendanceResult(
@@ -19,6 +22,28 @@ data class AttendanceResult(
     val overallPercent: Double,
     val updatedAt: Long
 ) {
+    val hasDutyLeave: Boolean
+        get() = subjects.any { it.dutyTotal != null && it.dutyPresent != it.present }
+
+    /** The numbers to show: as recorded, or with duty leave counted as attended. */
+    fun view(includeDutyLeave: Boolean): AttendanceResult {
+        if (!includeDutyLeave || subjects.none { it.dutyTotal != null }) return this
+        val adjusted = subjects.map { s ->
+            val present = s.dutyPresent
+            val total = s.dutyTotal
+            if (present == null || total == null) s
+            else s.copy(present = present, total = total, percent = if (total > 0) present * 100.0 / total else 0.0)
+        }
+        val present = adjusted.sumOf { it.present }
+        val total = adjusted.sumOf { it.total }
+        return copy(
+            subjects = adjusted,
+            totalPresent = present,
+            totalHours = total,
+            overallPercent = if (total > 0) present * 100.0 / total else 0.0,
+        )
+    }
+
     fun toJson(): String {
         val root = JSONObject()
         val arr = JSONArray()
@@ -29,6 +54,8 @@ data class AttendanceResult(
             o.put("present", s.present)
             o.put("total", s.total)
             o.put("percent", s.percent)
+            s.dutyPresent?.let { o.put("dutyPresent", it) }
+            s.dutyTotal?.let { o.put("dutyTotal", it) }
             arr.put(o)
         }
         root.put("subjects", arr)
@@ -50,7 +77,9 @@ data class AttendanceResult(
                     name = o.optString("name", ""),
                     present = o.getInt("present"),
                     total = o.getInt("total"),
-                    percent = o.getDouble("percent")
+                    percent = o.getDouble("percent"),
+                    dutyPresent = if (o.has("dutyPresent")) o.getInt("dutyPresent") else null,
+                    dutyTotal = if (o.has("dutyTotal")) o.getInt("dutyTotal") else null,
                 )
             }
             return AttendanceResult(

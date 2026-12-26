@@ -1,5 +1,6 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -15,7 +16,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +101,6 @@ import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
 private const val UI_PREFS = "attendance_ui_prefs"
 private const val KEY_USE_SHORTHAND = "use_shorthand"
 private const val TAG = "AttendanceUI"
-private const val TAB_COUNT = 3
 
 internal enum class SaveState { Idle, Saving, Saved }
 
@@ -116,8 +115,11 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            AttendanceTheme {
-                val darkTheme = isSystemInDarkTheme()
+            val prefs = remember { AttendancePrefs(this) }
+            var themeMode by remember { mutableStateOf(ThemeMode.from(prefs.getThemeMode())) }
+            val darkTheme = themeMode.isDark()
+
+            AttendanceTheme(darkTheme = darkTheme) {
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, window.decorView)
                     controller.isAppearanceLightStatusBars = !darkTheme
@@ -128,7 +130,13 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    AttendanceExpressiveApp()
+                    AttendanceExpressiveApp(
+                        themeMode = themeMode,
+                        onThemeModeChange = { mode ->
+                            themeMode = mode
+                            AppScope.scope.launch { prefs.saveThemeMode(mode.name) }
+                        },
+                    )
                 }
             }
         }
@@ -219,15 +227,17 @@ suspend fun refreshAttendanceWidgets(context: Context) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AttendanceExpressiveApp() {
+fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { AttendancePrefs(context) }
     val uiPrefs = remember { context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE) }
     val reducedMotion = rememberReducedMotion()
     val tabScope = rememberCoroutineScope()
 
-    val pagerState = rememberPagerState(pageCount = { TAB_COUNT })
-    val selectedTab: Int = pagerState.currentPage
+    val pagerState = rememberPagerState(pageCount = { AppTab.entries.size })
+    val selectedTab = AppTab.entries[pagerState.currentPage]
+    val calendarState = remember { CalendarState(prefs, tabScope) }
+    val courseworkState = remember { CourseworkState(prefs, tabScope) }
 
     var showAbout by remember { mutableStateOf(false) }
 
@@ -244,6 +254,11 @@ fun AttendanceExpressiveApp() {
     var useShorthand by remember {
         mutableStateOf(uiPrefs.getBoolean(KEY_USE_SHORTHAND, false))
     }
+
+    var displayName by remember { mutableStateOf(prefs.getDisplayName()) }
+    var cutoffs by remember { mutableStateOf(prefs.getCutoffs()) }
+    var includeDutyLeave by remember { mutableStateOf(prefs.getIncludeDutyLeave()) }
+    val shownResult = remember(result, includeDutyLeave) { result?.view(includeDutyLeave) }
 
     var updateStatus by remember { mutableStateOf<UpdateStatus?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -298,6 +313,7 @@ fun AttendanceExpressiveApp() {
                     val fetchResult = repo.fetchAttendance(username.trim(), password)
                     val fetched: AttendanceResult = fetchResult.attendance
 
+                    val switchedUser = prefs.getUsername() != username.trim()
                     prefs.saveCredentials(username.trim(), password)
                     prefs.saveLastResult(fetched)
                     fetchResult.timetable?.let { prefs.saveLastTimetable(it) }
@@ -307,7 +323,11 @@ fun AttendanceExpressiveApp() {
 
                     withContext(Dispatchers.Main) {
                         result = fetched
-                        status = "Attendance fetched successfully! (%.1f%%)".format(fetched.overallPercent)
+                        if (switchedUser) {
+                            calendarState.reset()
+                            courseworkState.reset()
+                        }
+                        status = "Attendance fetched successfully! (%.1f%%)".format(fetched.view(includeDutyLeave).overallPercent)
                     }
                 } catch (e: InvalidCredentialsException) {
                     withContext(Dispatchers.Main) { status = "Invalid username or password." }
@@ -519,11 +539,8 @@ fun AttendanceExpressiveApp() {
                         title = {
                             Column {
                                 FlexText(
-                                    text = when (selectedTab) {
-                                        0 -> "Attendance overview"
-                                        1 -> "Custom display names"
-                                        else -> "App settings"
-                                    },
+                                    text = if (selectedTab == AppTab.Overview && displayName.isNotBlank()) "Hey, ${displayName.trim()}!"
+                                    else selectedTab.title,
                                     weight = titleWeight,
                                     rond = 100f,
                                     grad = 60f,
@@ -539,9 +556,11 @@ fun AttendanceExpressiveApp() {
                                 Spacer(Modifier.height(spacerHeight))
                                 io.github.shreyasskdev.tiledeck.ui.theme.FlexText(
                                     text = when (selectedTab) {
-                                        0 -> result?.let { "Overall: %.1f%% • Tap refresh to update".format(it.overallPercent) } ?: "LBSCEK Etlab Portal"
-                                        1 -> "Personalize subject labels & shorthands"
-                                        else -> "Account, updates & auto-refresh"
+                                        AppTab.Overview -> shownResult?.let { "Overall: %.1f%% • Tap refresh to update".format(it.overallPercent) } ?: "LBSCEK Etlab Portal"
+                                        AppTab.Calendar -> "Every period, day by day"
+                                        AppTab.Work -> "Assignments, sessionals & internals"
+                                        AppTab.Customize -> "Personalize subject labels & shorthands"
+                                        AppTab.Settings -> "Account, updates & auto-refresh"
                                     },
                                     weight = subtitleWeight,
                                     rond = 100f,
@@ -562,12 +581,18 @@ fun AttendanceExpressiveApp() {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (selectedTab == 0) {
+                                val refresh: Triple<String, Boolean, () -> Unit>? = when (selectedTab) {
+                                    AppTab.Overview -> Triple("Refresh attendance", loading, onFetchAttendance)
+                                    AppTab.Calendar -> Triple("Refresh calendar", calendarState.loading, calendarState::retry)
+                                    AppTab.Work -> Triple("Refresh assignments and marks", courseworkState.loading, courseworkState::retry)
+                                    else -> null
+                                }
+                                refresh?.let { (description, busy, onRefresh) ->
                                     CircleIconButton(
-                                        onClick = onFetchAttendance,
+                                        onClick = onRefresh,
                                         icon = Icons.Outlined.Refresh,
-                                        contentDescription = "Refresh attendance",
-                                        loading = loading,
+                                        contentDescription = description,
+                                        loading = busy,
                                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                     )
@@ -599,16 +624,28 @@ fun AttendanceExpressiveApp() {
                             state = pagerState,
                             modifier = Modifier.fillMaxSize(),
                         ) { page ->
-                            when (page) {
-                                0 -> OverviewTab(
-                                    result = result,
+                            when (AppTab.entries[page]) {
+                                AppTab.Overview -> OverviewTab(
+                                    result = shownResult,
                                     updatedText = prefs.getLastUpdatedText(),
                                     loading = loading,
                                     nameOverrides = nameOverrides,
                                     useCustomNames = useCustomNames,
+                                    cutoffs = cutoffs,
+                                    includeDutyLeave = includeDutyLeave.takeIf { result?.hasDutyLeave == true },
+                                    onIncludeDutyLeaveChange = { include ->
+                                        includeDutyLeave = include
+                                        val appContext = context.applicationContext
+                                        AppScope.scope.launch {
+                                            prefs.saveIncludeDutyLeave(include)
+                                            refreshAttendanceWidgets(appContext)
+                                        }
+                                    },
                                     onRefresh = onFetchAttendance,
                                 )
-                                1 -> CustomizationTab(
+                                AppTab.Calendar -> CalendarTab(calendarState)
+                                AppTab.Work -> CourseworkTab(courseworkState)
+                                AppTab.Customize -> CustomizationTab(
                                     result = result,
                                     useCustomNames = useCustomNames,
                                     onUseCustomNamesChange = { checked ->
@@ -663,13 +700,29 @@ fun AttendanceExpressiveApp() {
                                         }
                                     },
                                 )
-                                else -> SettingsTab(
+                                AppTab.Settings -> SettingsTab(
                                     username = username,
                                     onUsernameChange = { username = it },
                                     password = password,
                                     onPasswordChange = { password = it },
                                     loading = loading,
                                     onLoginSave = onFetchAttendance,
+                                    displayName = displayName,
+                                    onDisplayNameChange = {
+                                        displayName = it
+                                        prefs.saveDisplayName(it)
+                                    },
+                                    cutoffs = cutoffs,
+                                    onCutoffsChange = { new ->
+                                        cutoffs = new
+                                        val appContext = context.applicationContext
+                                        AppScope.scope.launch {
+                                            prefs.saveCutoffs(new)
+                                            refreshAttendanceWidgets(appContext)
+                                        }
+                                    },
+                                    themeMode = themeMode,
+                                    onThemeModeChange = onThemeModeChange,
                                     refreshInterval = refreshInterval,
                                     onIntervalSelected = { minutes ->
                                         refreshInterval = minutes
@@ -693,9 +746,9 @@ fun AttendanceExpressiveApp() {
 
                     FloatingTabBar(
                         selectedTab = selectedTab,
-                        onTabSelected = { index ->
+                        onTabSelected = { tab ->
                             tabScope.launch {
-                                pagerState.animateScrollToPage(index)
+                                pagerState.animateScrollToPage(tab.ordinal)
                             }
                         },
                         modifier = Modifier

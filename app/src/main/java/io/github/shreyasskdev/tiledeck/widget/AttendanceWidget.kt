@@ -57,6 +57,7 @@ import androidx.glance.text.TextStyle
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
+import io.github.shreyasskdev.tiledeck.data.Cutoffs
 import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
 import io.github.shreyasskdev.tiledeck.ui.MainActivity
 
@@ -93,14 +94,14 @@ class AttendanceWidget : GlanceAppWidget() {
             val updateTime = glanceState[ATTENDANCE_WIDGET_UPDATE_KEY] ?: 0L
 
             val prefs = remember(updateTime) { AttendancePrefs(appContext) }
-            val result = prefs.getLastResult()
+            val result = prefs.getLastResultForDisplay()
             val updatedText = prefs.getLastUpdatedText()
             val hasCredentials = prefs.hasCredentials()
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result, updatedText, subjectNameOverrides, useCustomNames)
+                WidgetContent(hasCredentials, result, updatedText, subjectNameOverrides, useCustomNames, prefs.getCutoffs())
             }
         }
     }
@@ -115,14 +116,14 @@ class AttendanceWidget : GlanceAppWidget() {
 
         provideContent {
             val prefs = AttendancePrefs(appContext)
-            val result = prefs.getLastResult()
+            val result = prefs.getLastResultForDisplay()
             val updatedText = prefs.getLastUpdatedText()
             val hasCredentials = prefs.hasCredentials()
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result, updatedText, subjectNameOverrides, useCustomNames)
+                WidgetContent(hasCredentials, result, updatedText, subjectNameOverrides, useCustomNames, prefs.getCutoffs())
             }
         }
     }
@@ -133,7 +134,8 @@ class AttendanceWidget : GlanceAppWidget() {
         result: AttendanceResult?,
         updatedText: String,
         subjectNameOverrides: Map<String, String>,
-        useCustomNames: Boolean
+        useCustomNames: Boolean,
+        cutoffs: Cutoffs,
     ) {
         val context = LocalContext.current
 
@@ -159,6 +161,7 @@ class AttendanceWidget : GlanceAppWidget() {
             } else {
                 Row(modifier = GlanceModifier.fillMaxSize()) {
                     SummaryCard(
+                        cutoffs = cutoffs,
                         overallPercent = result.overallPercent,
                         updatedText = updatedText,
                         modifier = GlanceModifier
@@ -188,6 +191,7 @@ class AttendanceWidget : GlanceAppWidget() {
                                 if (pair.size == 2) {
                                     SubjectCard(
                                         subject = pair[0],
+                                        cutoffs = cutoffs,
                                         label = labelFor(pair[0], subjectNameOverrides, useCustomNames),
                                         context = context,
                                         modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
@@ -197,6 +201,7 @@ class AttendanceWidget : GlanceAppWidget() {
                                     Spacer(modifier = GlanceModifier.width(7.dp))
                                     SubjectCard(
                                         subject = pair[1],
+                                        cutoffs = cutoffs,
                                         label = labelFor(pair[1], subjectNameOverrides, useCustomNames),
                                         context = context,
                                         modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
@@ -206,6 +211,7 @@ class AttendanceWidget : GlanceAppWidget() {
                                 } else {
                                     SubjectCard(
                                         subject = pair[0],
+                                        cutoffs = cutoffs,
                                         label = labelFor(pair[0], subjectNameOverrides, useCustomNames),
                                         context = context,
                                         modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
@@ -235,11 +241,12 @@ class AttendanceWidget : GlanceAppWidget() {
 
     @Composable
     private fun SummaryCard(
+        cutoffs: Cutoffs,
         overallPercent: Double,
         updatedText: String,
         modifier: GlanceModifier
     ) {
-        val statusLabel = if (overallPercent >= 75.0) "On Track" else "Low"
+        val statusLabel = if (overallPercent >= cutoffs.safe) "On Track" else "Low"
         val labelColor = GlanceTheme.colors.primaryContainer.getColor(LocalContext.current)
         val labelColorProvider = GlanceTheme.colors.primaryContainer
 
@@ -349,6 +356,7 @@ class AttendanceWidget : GlanceAppWidget() {
     @Composable
     private fun SubjectCard(
         subject: SubjectAttendance,
+        cutoffs: Cutoffs,
         label: String,
         context: Context,
         modifier: GlanceModifier,
@@ -362,13 +370,13 @@ class AttendanceWidget : GlanceAppWidget() {
             else -> R.drawable.bg_card_inner
         }
         val background = when {
-            subject.percent >= 85.0 -> GlanceTheme.colors.tertiaryContainer
-            subject.percent >= 65.0 -> GlanceTheme.colors.secondaryContainer
+            subject.percent >= cutoffs.excellent -> GlanceTheme.colors.tertiaryContainer
+            subject.percent >= cutoffs.safe -> GlanceTheme.colors.secondaryContainer
             else -> GlanceTheme.colors.errorContainer
         }
         val onBackground = when {
-            subject.percent >= 85.0 -> GlanceTheme.colors.onTertiaryContainer
-            subject.percent >= 65.0 -> GlanceTheme.colors.onSecondaryContainer
+            subject.percent >= cutoffs.excellent -> GlanceTheme.colors.onTertiaryContainer
+            subject.percent >= cutoffs.safe -> GlanceTheme.colors.onSecondaryContainer
             else -> GlanceTheme.colors.onErrorContainer
         }
 

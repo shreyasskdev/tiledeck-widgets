@@ -27,22 +27,127 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
     private data class StudentProfile(val semesterId: String)
     private data class Login(val accessToken: String, val semesterId: String)
 
+    private class Session(
+        val username: String,
+        val password: String,
+        val accessToken: String,
+        val semesterId: String,
+    )
+
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun fetchAttendance(username: String, password: String): FetchResult =
         withContext(Dispatchers.IO) {
             val login = login(username, password)
             val accessToken = login.accessToken
-            // The login response names the semester. The profile, which Etlab may block, is only a fallback.
-            val semesterId = login.semesterId.ifEmpty {
-                runCatching { fetchProfile(accessToken).semesterId }.getOrDefault("")
-            }
-            val attendance = fetchAttendanceBySubject(accessToken, semesterId)
+            val semesterId = runCatching { currentSemester(login) }.getOrNull()
+            val attendance = fetchAttendanceBySubject(accessToken, semesterId.orEmpty())
             val timetable = runCatching {
                 fetchTimetable(accessToken, semesterId)
             }.getOrNull()
+            if (semesterId != null) session = Session(username, password, accessToken, semesterId)
             FetchResult(attendance, timetable)
         }
+
+    /** Every recorded period of one month, for the calendar. */
+    suspend fun fetchMonth(username: String, password: String, year: Int, month: Int): MonthAttendance =
+        withSession(username, password) { s ->
+            val payload = JSONObject()
+                .put("month", month.toString())
+                .put("semester", s.semesterId)
+                .put("year", year.toString())
+            MonthAttendance.fromEtlab(
+                postForObject("attendancebydayperiod", s.accessToken, payload),
+                year, month, System.currentTimeMillis(),
+            )
+        }
+
+    /** Assignments and this semester's marks. */
+    suspend fun fetchCoursework(username: String, password: String): Coursework =
+        withSession(username, password) { s ->
+            val assignments = Coursework.assignmentsFromEtlab(
+                postForObject(
+                    "assignments", s.accessToken,
+                    JSONObject().put("filter", "").put("sem_id", "").put("sort", ""),
+                )
+            )
+            val semester = JSONObject().put("sem_id", s.semesterId)
+            val sessionals = sortedMapOf<Int, List<Mark>>()
+            for (exam in 1..MAX_SESSIONALS) {
+                val marks = Coursework.marksFromEtlab(
+                    postForArray(
+                        "resultsessional", s.accessToken,
+                        JSONObject().put("sem_id", s.semesterId).put("session", exam.toString()),
+                    )
+                )
+                // Exams are held in order, so the first empty one ends the list.
+                if (marks.isEmpty()) break
+                sessionals[exam] = marks
+            }
+            Coursework(
+                assignments = assignments,
+                marks = Marks(
+                    sessionals = sessionals,
+                    internals = Coursework.marksFromEtlab(postForArray("resultinternal", s.accessToken, semester)),
+                    moduleTests = Coursework.moduleTestsFromEtlab(postForObject("resultmoduletest", s.accessToken, semester)),
+                ),
+                updatedAt = System.currentTimeMillis(),
+            )
+        }
+
+    /**
+     * Runs [block] with a logged-in session. The session is kept in memory and reused, because
+     * Etlab rate-limits logins; it is renewed once when Etlab rejects it.
+     */
+    private suspend fun <T> withSession(username: String, password: String, block: (Session) -> T): T =
+        withContext(Dispatchers.IO) {
+            session?.takeIf { it.username == username && it.password == password }?.let { known ->
+                try {
+                    return@withContext block(known)
+                } catch (e: SessionExpiredException) {
+                    session = null
+                }
+            }
+            val login = login(username, password)
+            val fresh = Session(username, password, login.accessToken, currentSemester(login))
+            session = fresh
+            block(fresh)
+        }
+
+    /** The login answer names the semester. The profile, which Etlab may block, is only a fallback. */
+    private fun currentSemester(login: Login): String =
+        login.semesterId.ifEmpty { fetchProfile(login.accessToken).semesterId }
+
+    private fun postForObject(endpoint: String, accessToken: String, payload: JSONObject): JSONObject {
+        val json = runCatching { JSONObject(post(endpoint, accessToken, payload)) }
+            .getOrElse { if (it is org.json.JSONException) throw ParsingException("Etlab returned an unexpected response ($endpoint).") else throw it }
+        if (!json.optBoolean("login", true)) throw SessionExpiredException()
+        return json
+    }
+
+    private fun postForArray(endpoint: String, accessToken: String, payload: JSONObject): JSONArray {
+        val body = post(endpoint, accessToken, payload)
+        runCatching { JSONArray(body) }.getOrNull()?.let { return it }
+        // An expired session answers with an object instead of a list.
+        val json = runCatching { JSONObject(body) }.getOrNull()
+        if (json != null && !json.optBoolean("login", true)) throw SessionExpiredException()
+        throw ParsingException("Etlab returned an unexpected response ($endpoint).")
+    }
+
+    private fun post(endpoint: String, accessToken: String, payload: JSONObject): String {
+        val request = Request.Builder()
+            .url("$ETLAB_BASE_URL/androidapp/app/$endpoint")
+            .header("User-Agent", ETLAB_USER_AGENT)
+            .header("Content-Type", "application/json")
+            .header("Authorization", "Bearer $accessToken")
+            .post(payload.toString().toRequestBody(jsonMediaType))
+            .build()
+        baseClient.newCall(request).execute().use { response ->
+            if (response.code == 401) throw SessionExpiredException()
+            if (!response.isSuccessful) throw ParsingException("Etlab answered with an error ($endpoint, HTTP ${response.code}).")
+            return response.body?.string().orEmpty()
+        }
+    }
 
     private fun login(username: String, password: String): Login {
         val payload = JSONObject()
@@ -75,8 +180,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
                 throw InvalidCredentialsException()
             }
 
-            val semesterId = if (json.isNull("sem_id")) "" else json.optString("sem_id").trim()
-            return Login(accessToken, semesterId)
+            return Login(accessToken, json.text("sem_id"))
         }
     }
 
@@ -148,7 +252,20 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
                     .toDoubleOrNull()
                     ?: if (total > 0) (present * 100.0 / total) else 0.0
 
-                subjects.add(SubjectAttendance(code = code, name = name, present = present, total = total, percent = percent))
+                // Same format, with duty leave counted as attended.
+                val duty = s.optString("total_dutyleave", "").split("/").map { it.trim().toIntOrNull() }
+
+                subjects.add(
+                    SubjectAttendance(
+                        code = code,
+                        name = name,
+                        present = present,
+                        total = total,
+                        percent = percent,
+                        dutyPresent = duty.getOrNull(0).takeIf { duty.size == 2 && duty[1] != null },
+                        dutyTotal = duty.getOrNull(1).takeIf { duty[0] != null },
+                    )
+                )
                 sumPresent += present
                 sumTotal += total
             }
@@ -261,5 +378,12 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
         4 -> "Th"
         5 -> "F"
         else -> null
+    }
+
+    private companion object {
+        const val MAX_SESSIONALS = 8
+
+        @Volatile
+        var session: Session? = null
     }
 }

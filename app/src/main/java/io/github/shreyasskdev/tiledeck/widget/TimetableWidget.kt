@@ -139,13 +139,13 @@ class TimetableWidget : GlanceAppWidget() {
             val timetable = prefs.getLastTimetable()
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
-            val attendanceResult = prefs.getLastResult()
+            val attendanceResult = prefs.getLastResultForDisplay()
             val attendanceSubjects = attendanceResult?.subjects.orEmpty()
             val overallPercent = attendanceResult?.overallPercent
             val hasCredentials = prefs.hasCredentials()
 
             GlanceTheme {
-                WidgetContent(hasCredentials, timetable, subjectNameOverrides, useCustomNames, attendanceSubjects, overallPercent)
+                WidgetContent(hasCredentials, timetable, subjectNameOverrides, useCustomNames, attendanceSubjects, overallPercent, prefs.getCutoffs().safe)
             }
         }
     }
@@ -157,7 +157,8 @@ class TimetableWidget : GlanceAppWidget() {
         subjectNameOverrides: Map<String, String>,
         useCustomNames: Boolean,
         attendanceSubjects: List<SubjectAttendance>,
-        overallPercent: Double?
+        overallPercent: Double?,
+        safePercent: Int,
     ) {
         val context = LocalContext.current
         val stretched = LocalSize.current.height < BLOOM_SIZE.height
@@ -199,7 +200,7 @@ class TimetableWidget : GlanceAppWidget() {
                 if (stretched) {
                     StretchLayout(pills, openApp)
                 } else {
-                    BloomLayout(dayLabel, branch, pills, openApp, overallPercent)
+                    BloomLayout(dayLabel, branch, pills, openApp, overallPercent, safePercent)
                 }
             }
         }
@@ -619,7 +620,8 @@ private fun BloomLayout(
     branch: String,
     pills: List<PillSpec>,
     openApp: Action,
-    overallPercent: Double?
+    overallPercent: Double?,
+    safePercent: Int,
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
@@ -738,9 +740,9 @@ private fun BloomLayout(
 
             Spacer(modifier = GlanceModifier.defaultWeight())
 
-            // Overall attendance (same 75% threshold as the big widget), tinted by status.
+            // Overall attendance (same threshold as the big widget), tinted by status.
             if (showOverall && overallPercent != null) {
-                val good = overallPercent >= 75.0
+                val good = overallPercent >= safePercent
                 Box(
                     modifier = GlanceModifier
                         .background(

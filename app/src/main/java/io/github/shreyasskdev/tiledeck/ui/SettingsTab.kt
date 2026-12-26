@@ -2,6 +2,12 @@
 
 package io.github.shreyasskdev.tiledeck.ui
 
+import kotlin.math.roundToInt
+import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
+import io.github.shreyasskdev.tiledeck.data.Cutoffs
+import androidx.compose.material3.rememberRangeSliderState
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -90,6 +96,9 @@ private val REFRESH_OPTIONS = listOf(
 
 private const val DEFAULT_REFRESH_MINUTES = 60L
 
+private const val CUTOFF_MIN = 50f
+private const val CUTOFF_MAX = 99f
+
 @Composable
 internal fun SettingsTab(
     username: String,
@@ -98,6 +107,12 @@ internal fun SettingsTab(
     onPasswordChange: (String) -> Unit,
     loading: Boolean,
     onLoginSave: () -> Unit,
+    displayName: String,
+    onDisplayNameChange: (String) -> Unit,
+    cutoffs: Cutoffs,
+    onCutoffsChange: (Cutoffs) -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     refreshInterval: Long,
     onIntervalSelected: (Long) -> Unit,
     onOpenAbout: () -> Unit,
@@ -124,6 +139,18 @@ internal fun SettingsTab(
                     loading = loading,
                     onSave = onLoginSave,
                 )
+            }
+        }
+
+        item {
+            Section("Personal") {
+                TileColumn(count = 3) { index, position ->
+                    when (index) {
+                        0 -> NameCard(displayName, onDisplayNameChange, groupShape(position))
+                        1 -> CutoffsCard(cutoffs, onCutoffsChange, groupShape(position))
+                        else -> ThemeCard(themeMode, onThemeModeChange, groupShape(position))
+                    }
+                }
             }
         }
 
@@ -409,6 +436,71 @@ private fun PasswordShapeGlyph(index: Int) {
             .clip(polygon.toShape())
             .background(tint),
     )
+}
+
+// ───────────────────────────── Personal ─────────────────────────────
+
+@Composable
+private fun CardHeading(title: String, text: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Spacer(Modifier.height(4.dp))
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun NameCard(name: String, onChange: (String) -> Unit, shape: Shape) {
+    AppCard(shape = shape) {
+        CardHeading("Your name", "Greets you on the overview. Only kept on this phone.")
+        ExpressiveField(
+            value = name,
+            onValueChange = { onChange(it.take(20)) },
+            placeholder = "Not set",
+            keyboardType = KeyboardType.Text,
+            imeAction = ImeAction.Done,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CutoffsCard(cutoffs: Cutoffs, onChange: (Cutoffs) -> Unit, shape: Shape) {
+    // Follows the finger; saved when it lifts.
+    val range = rememberRangeSliderState(
+        startValue = cutoffs.safe.toFloat(),
+        endValue = cutoffs.excellent.toFloat(),
+        trackRange = CUTOFF_MIN..CUTOFF_MAX,
+    )
+    val safe = range.startValue.roundToInt()
+    val excellent = range.endValue.roundToInt()
+
+    AppCard(shape = shape) {
+        CardHeading("Attendance cutoffs", "What counts as safe and excellent, for the advice, colours and widgets.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Chip("Safe from $safe%", ChipTone.Neutral)
+            Chip("Excellent from $excellent%", ChipTone.Good)
+        }
+        Spacer(Modifier.height(8.dp))
+        RangeSlider(
+            state = range,
+            onValueChange = { new ->
+                // Keep the two apart, so "safe" is always a range of its own.
+                if (new.endInclusive - new.start >= 1f) {
+                    range.startValue = new.start
+                    range.endValue = new.endInclusive
+                }
+            },
+            onValueChangeFinished = { onChange(Cutoffs(range.startValue.roundToInt(), range.endValue.roundToInt())) },
+        )
+    }
+}
+
+@Composable
+private fun ThemeCard(mode: ThemeMode, onChange: (ThemeMode) -> Unit, shape: Shape) {
+    AppCard(shape = shape) {
+        CardHeading("App theme", "Widgets always follow your phone's theme.")
+        ConnectedChoice(ThemeMode.entries.map { it to it.label }, mode, onChange)
+    }
 }
 
 // ───────────────────────────── Background refresh ─────────────────────────────

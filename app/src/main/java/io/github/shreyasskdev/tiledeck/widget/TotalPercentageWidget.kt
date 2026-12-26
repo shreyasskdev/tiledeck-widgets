@@ -70,10 +70,10 @@ class TotalPercentageWidget : GlanceAppWidget() {
 
             val prefs = remember(updateTime) { AttendancePrefs(appContext) }
             val hasCredentials = prefs.hasCredentials()
-            val result = if (hasCredentials) prefs.getLastResult() else null
+            val result = if (hasCredentials) prefs.getLastResultForDisplay() else null
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result)
+                WidgetContent(hasCredentials, result, prefs.getCutoffs().safe)
             }
         }
     }
@@ -87,10 +87,10 @@ class TotalPercentageWidget : GlanceAppWidget() {
         provideContent {
             val prefs = AttendancePrefs(appContext)
             val hasCredentials = prefs.hasCredentials()
-            val result = if (hasCredentials) prefs.getLastResult() else null
+            val result = if (hasCredentials) prefs.getLastResultForDisplay() else null
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result)
+                WidgetContent(hasCredentials, result, prefs.getCutoffs().safe)
             }
         }
     }
@@ -99,7 +99,8 @@ class TotalPercentageWidget : GlanceAppWidget() {
     @Composable
     internal fun WidgetContent(
         hasCredentials: Boolean,
-        result: AttendanceResult?
+        result: AttendanceResult?,
+        safePercent: Int,
     ) {
         val context = LocalContext.current
         val clickAction = actionStartActivity(Intent(context, MainActivity::class.java))
@@ -139,7 +140,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
                 )
             } else {
                 val percent = result.overallPercent
-                val isGood = percent >= 75.0
+                val isGood = percent >= safePercent
                 val statusLabel = if (isGood) "On Track" else "Low"
 
                 val badgeBg = if (isGood) GlanceTheme.colors.primaryContainer

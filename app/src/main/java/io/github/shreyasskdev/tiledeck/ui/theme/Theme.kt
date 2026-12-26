@@ -10,6 +10,21 @@ import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
+enum class ThemeMode(val label: String) {
+    System("System"), Light("Light"), Dark("Dark");
+
+    @Composable
+    fun isDark(): Boolean = when (this) {
+        System -> isSystemInDarkTheme()
+        Light -> false
+        Dark -> true
+    }
+
+    companion object {
+        fun from(name: String?): ThemeMode = entries.firstOrNull { it.name == name } ?: System
+    }
+}
+
 @Composable
 fun AttendanceTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),   // follows system automatically

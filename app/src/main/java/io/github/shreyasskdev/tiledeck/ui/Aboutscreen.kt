@@ -121,6 +121,7 @@ private sealed interface DevState {
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val palette = expressiveBadgePalette()
+    val uriHandler = LocalUriHandler.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var devState by remember { mutableStateOf<DevState>(DevState.Loading) }
@@ -246,11 +247,23 @@ fun AboutScreen(onBack: () -> Unit) {
                         },
                         {
                             GroupedRow(
-                                position = GroupPosition.Bottom,
+                                position = GroupPosition.Middle,
                                 title = "Data policy",
                                 subtitle = "On-device, encrypted only",
                                 badgeColor = palette[2].first,
                                 badgeContent = { LockDotIcon(tint = palette[2].second) },
+                            )
+                        },
+                        {
+                            GroupedRow(
+                                position = GroupPosition.Bottom,
+                                title = "Ideas from Retlab",
+                                subtitle = "Open-source Etlab client by dcdunkan, GPL-3.0",
+                                badgeColor = palette[0].first,
+                                badgeContent = {
+                                    Text("R", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette[0].second)
+                                },
+                                onClick = { uriHandler.openUri("https://github.com/dcdunkan/retlab") },
                             )
                         },
                     ),
@@ -610,7 +623,8 @@ private fun PrivacyCard() {
                 LockDotIcon(tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(
-                text = "This app fetches your current semester's attendance automatically. " +
+                text = "This app fetches your current semester's attendance automatically, " +
+                        "and your calendar, assignments and marks when you open them. " +
                         "Credentials are encrypted at rest on your device and are only ever " +
                         "transmitted to lbscek.etlab.app — never to any third party or " +
                         "analytics service.",
