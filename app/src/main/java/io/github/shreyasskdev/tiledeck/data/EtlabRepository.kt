@@ -25,21 +25,26 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
 
     data class FetchResult(val attendance: AttendanceResult, val timetable: TimetableResult? = null)
     private data class StudentProfile(val semesterId: String)
+    private data class Login(val accessToken: String, val semesterId: String)
 
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun fetchAttendance(username: String, password: String): FetchResult =
         withContext(Dispatchers.IO) {
-            val accessToken = login(username, password)
-            val profile = runCatching { fetchProfile(accessToken) }.getOrNull()
-            val attendance = fetchAttendanceBySubject(accessToken, profile?.semesterId.orEmpty())
+            val login = login(username, password)
+            val accessToken = login.accessToken
+            // The login response names the semester. The profile, which Etlab may block, is only a fallback.
+            val semesterId = login.semesterId.ifEmpty {
+                runCatching { fetchProfile(accessToken).semesterId }.getOrDefault("")
+            }
+            val attendance = fetchAttendanceBySubject(accessToken, semesterId)
             val timetable = runCatching {
-                fetchTimetable(accessToken, profile?.semesterId)
+                fetchTimetable(accessToken, semesterId)
             }.getOrNull()
             FetchResult(attendance, timetable)
         }
 
-    private fun login(username: String, password: String): String {
+    private fun login(username: String, password: String): Login {
         val payload = JSONObject()
             .put("username", username)
             .put("password", password)
@@ -70,7 +75,8 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) {
                 throw InvalidCredentialsException()
             }
 
-            return accessToken
+            val semesterId = if (json.isNull("sem_id")) "" else json.optString("sem_id").trim()
+            return Login(accessToken, semesterId)
         }
     }
 
