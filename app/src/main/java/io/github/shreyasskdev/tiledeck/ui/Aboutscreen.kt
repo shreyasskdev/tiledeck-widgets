@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -423,7 +424,8 @@ private fun DevelopersCard(state: DevState, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(modifier = Modifier.width(96.dp), contentAlignment = Alignment.CenterStart) {
+            // Grows when there are three or four pictures.
+            Box(modifier = Modifier.widthIn(min = 96.dp).padding(end = 14.dp), contentAlignment = Alignment.CenterStart) {
                 when (state) {
                     DevState.Loading -> LoadingIndicator(modifier = Modifier.size(44.dp))
                     DevState.Failed -> Text("⚠", style = MaterialTheme.typography.headlineMedium)
