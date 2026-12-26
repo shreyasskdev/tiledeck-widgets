@@ -40,15 +40,24 @@ object DevelopersRepository {
     /** Keeps us well under GitHub's 60 unauthenticated requests/hour. */
     private const val MAX_NAME_LOOKUPS = 30
 
+    /** Reopening the page within this time doesn't ask GitHub again. */
+    private const val FRESH_FOR_MS = 10 * 60 * 1000L
+
+    /** The last list loaded, kept until the app is closed. It may be out of date. */
     @Volatile
-    private var cache: List<Developer>? = null
+    var cached: List<Developer>? = null
+        private set
+
+    @Volatile
+    private var loadedAt = 0L
 
     /**
      * Same route as [UpdateChecker]: pointer file -> releases_url -> /contributors.
      */
     suspend fun load(force: Boolean = false): Result<List<Developer>> =
         withContext(Dispatchers.IO) {
-            if (!force) cache?.let { return@withContext Result.success(it) }
+            val fresh = System.currentTimeMillis() - loadedAt in 0 until FRESH_FOR_MS
+            if (!force && fresh) cached?.let { return@withContext Result.success(it) }
 
             runCatching {
                 val api = UpdateApi.create()
@@ -78,7 +87,10 @@ object DevelopersRepository {
                         }
                     }.awaitAll()
                 }.sortedByDescending { it.contributions }
-            }.onSuccess { cache = it }
+            }.onSuccess {
+                cached = it
+                loadedAt = System.currentTimeMillis()
+            }
                 .onFailure { Log.e(TAG, "Failed to load developers", it) }
         }
 }

@@ -131,10 +131,12 @@ fun AboutScreen(onBack: () -> Unit) {
     var showSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadKey) {
-        devState = DevState.Loading
+        // An older list is better than a spinner, or than an error when offline.
+        val known = DevelopersRepository.cached?.let { DevState.Ready(it) }
+        devState = known ?: DevState.Loading
         devState = DevelopersRepository.load(force = reloadKey > 0).fold(
             onSuccess = { DevState.Ready(it) },
-            onFailure = { DevState.Failed },
+            onFailure = { known ?: DevState.Failed },
         )
     }
 
