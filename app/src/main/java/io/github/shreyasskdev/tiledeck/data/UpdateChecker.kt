@@ -54,9 +54,9 @@ object UpdateChecker {
                 return@withContext UpdateStatus.UpToDate
             }
 
-            val apk = pickApkAsset(release.assets, pointer.apkAssetName)
+            val apk = pickApkAsset(release.assets, pointer.apkAssetName, Build.SUPPORTED_ABIS.toList())
                 ?: return@withContext UpdateStatus.Error(
-                    "Release ${release.tagName} has no APK asset."
+                    "Release ${release.tagName} has no APK for this phone."
                 )
 
             // Prefer the release body (markdown) but fall back to the release
@@ -105,9 +105,11 @@ object UpdateChecker {
         return false
     }
 
-    private fun pickApkAsset(
+    /** [abis] is what the phone can run, best first, as in [Build.SUPPORTED_ABIS]. */
+    internal fun pickApkAsset(
         assets: List<GitHubAsset>,
         preferredName: String?,
+        abis: List<String>,
     ): GitHubAsset? {
         if (assets.isEmpty()) return null
 
@@ -119,21 +121,13 @@ object UpdateChecker {
         val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
         if (apks.isEmpty()) return null
 
-        val abi = preferredAbi()
-        return apks.firstOrNull { it.name.contains(abi, ignoreCase = true) }
-            ?: apks.first()
+        // The dash keeps "x86" from matching "x86_64".
+        return abis.firstNotNullOfOrNull { abi -> apks.firstOrNull { it.name.contains("$abi-", ignoreCase = true) } }
+            // Otherwise only an APK that isn't built for some other kind of phone.
+            ?: apks.firstOrNull { apk -> KNOWN_ABIS.none { apk.name.contains(it, ignoreCase = true) } }
     }
 
-    private fun preferredAbi(): String {
-        val supported = Build.SUPPORTED_ABIS
-        return when {
-            supported.any { it == "arm64-v8a" } -> "arm64"
-            supported.any { it == "armeabi-v7a" } -> "arm"
-            supported.any { it == "x86_64" } -> "x86_64"
-            supported.any { it == "x86" } -> "x86"
-            else -> "universal"
-        }
-    }
+    private val KNOWN_ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
     // ─────────────────────────────────────────────────────────────────────────
     //  Markdown → plain text
