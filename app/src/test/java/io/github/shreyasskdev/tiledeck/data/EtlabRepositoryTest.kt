@@ -12,7 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Runs the repository against canned responses, with the profile endpoint blocked as on the live site. */
+/** Runs the repository against canned answers, with the profile page blocked as it is on the live site. */
 class EtlabRepositoryTest {
 
     private val requests = mutableListOf<Pair<String, String>>()
@@ -25,8 +25,11 @@ class EtlabRepositoryTest {
                 "login" -> login
                 "attendancebysubject" ->
                     """{"login":true,"subjects":[{"code":"CST301","subject":"FLAT","total_subject":"9/10","percentage_subject":"90%"}]}"""
-                "timetable" -> """{"login":true,"timetable":[]}"""
-                "attendancebydaydate" -> """{"login":true,"attends":[]}"""
+                "attendancebydayperiod" ->
+                    """{"login":true,"attends":[{"date":"2026-12-04","periods":[{"hour":1,"subject":"FLAT","attendance":"present"}]}]}"""
+                "assignments" -> """{"login":true,"assignments":[]}"""
+                "resultsessional", "resultinternal" -> "[]"
+                "resultmoduletest" -> """{"login":true,"module_test":[]}"""
                 else -> null
             }
             Response.Builder()
@@ -40,19 +43,21 @@ class EtlabRepositoryTest {
     private fun bodyOf(endpoint: String) = requests.first { it.first == endpoint }.second
 
     @Test
-    fun `semester comes from the login response`() = runBlocking {
-        repository("""{"login":true,"access_token":"t","sem_id":42}""").fetchAttendance("a", "p")
+    fun `calendar and marks load when the profile is blocked`() = runBlocking {
+        val etlab = repository("""{"login":true,"access_token":"t","sem_id":42}""")
+        assertEquals(1, etlab.fetchMonth("a", "p", 2026, 12).recorded)
+        assertTrue(etlab.fetchCoursework("a", "p").assignments.isEmpty())
 
-        assertTrue(bodyOf("attendancebysubject").contains("\"sem_id\":\"42\""))
-        assertTrue(bodyOf("attendancebydaydate").contains("\"semester\":\"42\""))
+        assertTrue(bodyOf("attendancebydayperiod").contains("\"semester\":\"42\""))
+        assertTrue(bodyOf("resultinternal").contains("\"sem_id\":\"42\""))
         assertFalse(requests.any { it.first == "profile" })
+        assertEquals("the login is reused", 1, requests.count { it.first == "login" })
     }
 
     @Test
     fun `attendance still loads when no semester is known`() = runBlocking {
-        val result = repository("""{"login":true,"access_token":"t","sem_id":null}""").fetchAttendance("a", "p")
-
-        assertEquals(9, result.attendance.totalPresent)
+        val etlab = repository("""{"login":true,"access_token":"t","sem_id":null}""")
+        assertEquals(9, etlab.fetchAttendance("b", "p").attendance.totalPresent)
         assertTrue(bodyOf("attendancebysubject").contains("\"sem_id\":\"\""))
     }
 }

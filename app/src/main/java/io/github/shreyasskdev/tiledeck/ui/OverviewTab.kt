@@ -1,6 +1,8 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,18 +20,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,14 +50,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import io.github.shreyasskdev.tiledeck.data.AttendanceAdvice
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
+import io.github.shreyasskdev.tiledeck.data.Cutoffs
+import io.github.shreyasskdev.tiledeck.data.Standing
 import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
+import io.github.shreyasskdev.tiledeck.data.adviseAttendance
 import io.github.shreyasskdev.tiledeck.ui.theme.AnimatedFlexText
 import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
 import io.github.shreyasskdev.tiledeck.ui.theme.PulsingFlexText
-
-private const val SAFE_THRESHOLD = 75.0
-private const val COMFY_THRESHOLD = 85.0
 
 @Composable
 internal fun OverviewTab(
@@ -57,6 +69,10 @@ internal fun OverviewTab(
     loading: Boolean,
     nameOverrides: Map<String, String>,
     useCustomNames: Boolean,
+    cutoffs: Cutoffs,
+    /** Null when Etlab sent no duty leave numbers, which hides the switch. */
+    includeDutyLeave: Boolean?,
+    onIncludeDutyLeaveChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
 ) {
     val subjects = result?.subjects.orEmpty()
@@ -73,16 +89,33 @@ internal fun OverviewTab(
                 result = result,
                 updatedText = updatedText,
                 loading = loading,
+                cutoffs = cutoffs,
                 onRefresh = onRefresh,
             )
         }
 
+        if (includeDutyLeave != null) {
+            item {
+                val (badge, onBadge) = expressiveBadgePalette()[1]
+                GroupedRow(
+                    position = GroupPosition.Single,
+                    title = "Include duty leave",
+                    subtitle = "Count duty leave as attended, here and in widgets",
+                    badgeColor = badge,
+                    badgeContent = { Icon(Icons.Outlined.EventAvailable, null, tint = onBadge, modifier = Modifier.size(24.dp)) },
+                    onClick = { onIncludeDutyLeaveChange(!includeDutyLeave) },
+                    trailing = { Switch(checked = includeDutyLeave, onCheckedChange = onIncludeDutyLeaveChange) },
+                )
+            }
+        }
+
         if (hasSubjects) {
             item {
+                val atRisk = subjects.count { it.percent < cutoffs.safe }
                 StatsRow(
-                    subjects = subjects.size,
-                    safe = subjects.count { it.percent >= SAFE_THRESHOLD },
-                    atRisk = subjects.count { it.percent < SAFE_THRESHOLD },
+                    StatTone.Neutral.stat(subjects.size, "Subjects"),
+                    StatTone.Good.stat(subjects.size - atRisk, "Safe"),
+                    (if (atRisk > 0) StatTone.Bad else StatTone.Quiet).stat(atRisk, "At risk"),
                 )
             }
 
@@ -96,7 +129,7 @@ internal fun OverviewTab(
                             subject.name.isNotBlank() -> subject.name
                             else -> subject.code
                         }
-                        SubjectCard(subject, label, groupShape(position))
+                        SubjectCard(subject, label, cutoffs, groupShape(position))
                     }
                 }
             }
@@ -114,10 +147,11 @@ private fun HeroAttendanceCard(
     result: AttendanceResult?,
     updatedText: String,
     loading: Boolean,
+    cutoffs: Cutoffs,
     onRefresh: () -> Unit,
 ) {
     val overall = result?.overallPercent ?: 0.0
-    val isGood = overall >= SAFE_THRESHOLD
+    val isGood = overall >= cutoffs.safe
 
     val containerBg = when {
         result == null -> MaterialTheme.colorScheme.surfaceContainerHigh
@@ -140,7 +174,7 @@ private fun HeroAttendanceCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -199,14 +233,20 @@ private fun HeroAttendanceCard(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                FlexText(
-                    text = "Overall Attendance",
-                    weight = 750,
-                    rond = 100f,
-                    grad = 30f,
-                    wdth = 108f,
-                    style = MaterialTheme.typography.titleLarge,
+                // Two fixed lines that shrink to fit, so large text never splits a word.
+                Text(
+                    text = "Overall\nAttendance",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 1.25.em,
+                    ),
                     color = contentFg,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 12.sp,
+                        maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                    ),
+                    softWrap = false,
+                    maxLines = 2,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -257,52 +297,48 @@ private fun HeroAttendanceCard(
 private val STATS_OUTER_CORNER = 40.dp
 private val STATS_INNER_CORNER = 8.dp
 private val STATS_GAP = 6.dp
-private val STATS_OUTER_EDGE_PADDING = 16.dp
+private val STATS_OUTER_EDGE_PADDING = 8.dp
+
+internal class Stat(val value: Int, val label: String, val tone: StatTone)
+
+internal enum class StatTone {
+    Neutral, Good, Bad, Quiet;
+
+    fun stat(value: Int, label: String) = Stat(value, label, this)
+
+    @Composable
+    fun colors(): Pair<Color, Color> {
+        val scheme = MaterialTheme.colorScheme
+        return when (this) {
+            Neutral -> scheme.secondaryContainer to scheme.onSecondaryContainer
+            Good -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+            Bad -> scheme.errorContainer to scheme.onErrorContainer
+            Quiet -> scheme.surfaceContainerHigh to scheme.onSurfaceVariant
+        }
+    }
+}
 
 @Composable
-private fun StatsRow(subjects: Int, safe: Int, atRisk: Int) {
+internal fun StatsRow(vararg stats: Stat) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(STATS_GAP),
     ) {
-        StatCard(
-            value = subjects.toString(),
-            label = "Subjects",
-            container = MaterialTheme.colorScheme.secondaryContainer,
-            content = MaterialTheme.colorScheme.onSecondaryContainer,
-            shape = RoundedCornerShape(
-                topStart = STATS_OUTER_CORNER,
-                bottomStart = STATS_OUTER_CORNER,
-                topEnd = STATS_INNER_CORNER,
-                bottomEnd = STATS_INNER_CORNER,
-            ),
-            extraStartPadding = STATS_OUTER_EDGE_PADDING,
-            modifier = Modifier.weight(1f),
-        )
-        StatCard(
-            value = safe.toString(),
-            label = "Safe",
-            container = MaterialTheme.colorScheme.tertiaryContainer,
-            content = MaterialTheme.colorScheme.onTertiaryContainer,
-            shape = RoundedCornerShape(STATS_INNER_CORNER),
-            modifier = Modifier.weight(1f),
-        )
-        StatCard(
-            value = atRisk.toString(),
-            label = "At risk",
-            container = if (atRisk > 0) MaterialTheme.colorScheme.errorContainer
-            else MaterialTheme.colorScheme.surfaceContainerHigh,
-            content = if (atRisk > 0) MaterialTheme.colorScheme.onErrorContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            shape = RoundedCornerShape(
-                topEnd = STATS_OUTER_CORNER,
-                bottomEnd = STATS_OUTER_CORNER,
-                topStart = STATS_INNER_CORNER,
-                bottomStart = STATS_INNER_CORNER,
-            ),
-            extraEndPadding = STATS_OUTER_EDGE_PADDING,
-            modifier = Modifier.weight(1f),
-        )
+        stats.forEachIndexed { index, stat ->
+            val (container, content) = stat.tone.colors()
+            val start = if (index == 0) STATS_OUTER_CORNER else STATS_INNER_CORNER
+            val end = if (index == stats.lastIndex) STATS_OUTER_CORNER else STATS_INNER_CORNER
+            StatCard(
+                value = stat.value.toString(),
+                label = stat.label,
+                container = container,
+                content = content,
+                shape = RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end),
+                extraStartPadding = if (index == 0) STATS_OUTER_EDGE_PADDING else 0.dp,
+                extraEndPadding = if (index == stats.lastIndex) STATS_OUTER_EDGE_PADDING else 0.dp,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -357,9 +393,11 @@ private fun StatCard(
 // ───────────────────────────── Subjects ─────────────────────────────
 
 @Composable
-private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, shape: Shape) {
-    val isGood = subject.percent >= COMFY_THRESHOLD
-    val isFair = subject.percent >= SAFE_THRESHOLD
+private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoffs: Cutoffs, shape: Shape) {
+    var open by rememberSaveable(subject.code) { mutableStateOf(false) }
+    val advice = adviseAttendance(subject.present, subject.total, cutoffs)
+    val isGood = subject.percent >= cutoffs.excellent
+    val isFair = subject.percent >= cutoffs.safe
 
     val chipBg = when {
         isGood -> MaterialTheme.colorScheme.tertiaryContainer
@@ -372,7 +410,13 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, shape:
         else -> MaterialTheme.colorScheme.onErrorContainer
     }
 
-    AppCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, shape = shape) {
+    AppCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = shape,
+        modifier = Modifier
+            .clip(shape)
+            .clickable(onClickLabel = if (open) "Hide advice" else "Show advice") { open = !open },
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -423,12 +467,60 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, shape:
 
         Spacer(Modifier.height(12.dp))
 
-        Text(
-            text = "${subject.present} of ${subject.total} hours attended",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${subject.present} of ${subject.total} hours attended",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlexText(
+                text = shortAdvice(advice),
+                weight = 750,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isFair) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+
+        AnimatedVisibility(open) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = chipBg,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            ) {
+                Text(
+                    text = longAdvice(advice, cutoffs),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = chipFg,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+        }
     }
+}
+
+private fun classes(n: Int) = if (n == 1) "1 class" else "$n classes"
+
+private fun shortAdvice(advice: AttendanceAdvice): String = when (advice.standing) {
+    Standing.NoClasses -> ""
+    Standing.Critical -> "Attend ${advice.neededForSafe}"
+    Standing.AtLimit -> "Can't skip"
+    Standing.Safe, Standing.Excellent -> "Can skip ${advice.canSkip}"
+}
+
+private fun longAdvice(advice: AttendanceAdvice, cutoffs: Cutoffs): String = when (advice.standing) {
+    Standing.NoClasses -> "No classes have been recorded yet."
+    Standing.Critical -> "Attend the next ${classes(advice.neededForSafe)} in a row to get back to ${cutoffs.safe}%."
+    Standing.AtLimit -> "Skipping the next class would take you below ${cutoffs.safe}%."
+    Standing.Safe ->
+        "You can skip ${classes(advice.canSkip)} and stay at ${cutoffs.safe}% or above. " +
+                "Attend ${classes(advice.neededForExcellent)} in a row to reach ${cutoffs.excellent}%."
+    Standing.Excellent ->
+        if (advice.canSkipExcellent == 0) "Excellent, but skipping one class would take you below ${cutoffs.excellent}%."
+        else "Excellent. You can skip ${classes(advice.canSkipExcellent)} and still stay at ${cutoffs.excellent}% or above."
 }
 
 // ───────────────────────────── Empty ─────────────────────────────

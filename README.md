@@ -1,8 +1,9 @@
 # TileDeck Widgets
 
-An unofficial, widget-only Android app that logs into your college's Etlab
-portal (e.g. `lbscek.etlab.app`) and surfaces attendance as a live home-screen
-widget — refreshed automatically in the background.
+An unofficial Android app that logs into your college's Etlab portal
+(e.g. `lbscek.etlab.app`) and shows your attendance in home-screen widgets,
+refreshed automatically in the background. The app itself also has a calendar,
+assignments and marks.
 
 Not affiliated with Etlab, Etuwa Concepts, or any institution.
 
@@ -22,17 +23,28 @@ Not affiliated with Etlab, Etuwa Concepts, or any institution.
 - **Widget**: built with Jetpack Glance (Compose for App Widgets), tile-based
   layouts sized for the home screen.
 
+## In the app
+- **Overview**: attendance per subject, and how many classes you can skip or
+  must attend
+- **Calendar**: every period of the month, attended or missed
+- **Work**: assignments, plus sessional, internal and module test marks
+- **Settings**: your name, attendance cutoffs and the app theme
+
+Several of these ideas come from [Retlab](https://github.com/dcdunkan/retlab)
+(GPL-3.0).
+
 ## Widgets
 Each widget shows one slice of your data at a glance. Currently shipped:
 
-- **Attendance** — per-subject and overall percentage
+- **Attendance**: per-subject and overall percentage
+- **Total percentage**: the overall number on its own
+- **Timetable**: today's classes, with present and absent marks
 
 ## Todo
 Planned tile types (implementation would follow the same pattern: a Glance
 widget + a matching data source in the repository layer):
 
 - [ ] **Marks** — internal / series exam marks
-- [ ] **Timetable** — today's or the current slot's classes
 - [ ] **Overview** — a compact combined tile
 
 ## Setup

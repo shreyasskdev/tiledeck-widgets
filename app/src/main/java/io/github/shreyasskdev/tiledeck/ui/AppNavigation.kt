@@ -1,6 +1,8 @@
 
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -48,6 +50,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.shreyasskdev.tiledeck.ui.theme.AnimatedFlexText
 
+internal enum class AppTab(val label: String, val title: String, val icon: ImageVector) {
+    Overview("Overview", "Attendance overview", Icons.Outlined.PieChart),
+    Calendar("Calendar", "Attendance calendar", Icons.Outlined.CalendarMonth),
+    Work("Work", "Assignments & marks", Icons.AutoMirrored.Outlined.Assignment),
+    Customize("Customize", "Custom display names", Icons.Outlined.Edit),
+    Settings("Settings", "App settings", Icons.Outlined.Settings),
+}
+
 internal var TOOLBAR_DAMPING_RATIO: Float = Spring.DampingRatioMediumBouncy
 internal var TOOLBAR_STIFFNESS: Float = Spring.StiffnessLow
 internal var TOOLBAR_ICON_SELECTED_SCALE: Float = 1.12f
@@ -55,8 +65,8 @@ internal var TOOLBAR_ICON_SELECTED_SCALE: Float = 1.12f
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FloatingTabBar(
-    selectedTab: Int,
-    onTabSelected: (Int) -> Unit,
+    selectedTab: AppTab,
+    onTabSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HorizontalFloatingToolbar(
@@ -74,33 +84,21 @@ internal fun FloatingTabBar(
         expandedShadowElevation = 8.dp,
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(
-                horizontal = 6.dp,
+                horizontal = 2.dp,
                 vertical = 4.dp,
             ),
         ) {
-            ExpressiveToolbarNavItem(
-                selected = selectedTab == 0,
-                onClick = { onTabSelected(0) },
-                icon = Icons.Outlined.PieChart,
-                label = "Overview",
-            )
-
-            ExpressiveToolbarNavItem(
-                selected = selectedTab == 1,
-                onClick = { onTabSelected(1) },
-                icon = Icons.Outlined.Edit,
-                label = "Customize",
-            )
-
-            ExpressiveToolbarNavItem(
-                selected = selectedTab == 2,
-                onClick = { onTabSelected(2) },
-                icon = Icons.Outlined.Settings,
-                label = "Settings",
-            )
+            AppTab.entries.forEach { tab ->
+                ExpressiveToolbarNavItem(
+                    selected = selectedTab == tab,
+                    onClick = { onTabSelected(tab) },
+                    icon = tab.icon,
+                    label = tab.label,
+                )
+            }
         }
     }
 }
@@ -184,7 +182,7 @@ private fun ExpressiveToolbarNavItem(
                 onClick = onClick,
             )
             .padding(
-                horizontal = 14.dp,
+                horizontal = 12.dp,
                 vertical = 10.dp,
             )
             .semantics {
