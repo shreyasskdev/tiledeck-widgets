@@ -9,7 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
-import io.github.shreyasskdev.tiledeck.data.EtlabRepository
+import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.ui.refreshAttendanceWidgets
 import java.util.concurrent.TimeUnit
 
@@ -22,7 +22,7 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
         val password = prefs.getPassword() ?: return Result.failure()
 
         return try {
-            val repo = EtlabRepository()
+            val repo = etlabSource()
             val fetchResult = repo.fetchAttendance(username, password)
             prefs.saveLastResult(fetchResult.attendance)
             fetchResult.timetable?.let { prefs.saveLastTimetable(it) }

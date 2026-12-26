@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.Coursework
-import io.github.shreyasskdev.tiledeck.data.EtlabRepository
+import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.InvalidCredentialsException
 import io.github.shreyasskdev.tiledeck.data.MonthAttendance
 import kotlinx.coroutines.CancellationException
@@ -88,7 +88,7 @@ internal class CalendarState(private val prefs: AttendancePrefs, private val sco
         loadingMonth = target
         failure = null
         try {
-            val fetched = EtlabRepository().fetchMonth(username, password, target.year, target.monthValue)
+            val fetched = etlabSource().fetchMonth(username, password, target.year, target.monthValue)
             if (prefs.getUsername() != username) return
             months[target] = fetched
             prefs.saveCache(MonthAttendance.cacheKey(target.year, target.monthValue), fetched.toJson())
@@ -134,7 +134,7 @@ internal class CourseworkState(private val prefs: AttendancePrefs, private val s
         loading = true
         error = null
         try {
-            val fetched = EtlabRepository().fetchCoursework(username, password)
+            val fetched = etlabSource().fetchCoursework(username, password)
             if (prefs.getUsername() != username) return
             data = fetched
             prefs.saveCache(Coursework.CACHE_KEY, fetched.toJson())

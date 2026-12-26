@@ -626,7 +626,8 @@ private fun PrivacyCard() {
                 text = "This app fetches your current semester's attendance automatically, " +
                         "and your calendar, assignments and marks when you open them. " +
                         "Credentials are encrypted at rest on your device and are only ever " +
-                        "transmitted to lbscek.etlab.app — never to any third party or " +
+                        "transmitted to Etlab (lbscek.etlab.app, or api2.students.etlab.app as " +
+                        "a backup), never to any third party or " +
                         "analytics service.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,

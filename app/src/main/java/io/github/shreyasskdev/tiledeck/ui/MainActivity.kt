@@ -76,7 +76,7 @@ import io.github.shreyasskdev.tiledeck.AppScope
 import io.github.shreyasskdev.tiledeck.data.ApkDownloader
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
-import io.github.shreyasskdev.tiledeck.data.EtlabRepository
+import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.InvalidCredentialsException
 import io.github.shreyasskdev.tiledeck.data.UpdateChecker
 import io.github.shreyasskdev.tiledeck.data.UpdateStatus
@@ -309,7 +309,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
             val appContext = context.applicationContext
             AppScope.scope.launch {
                 try {
-                    val repo = EtlabRepository()
+                    val repo = etlabSource()
                     val fetchResult = repo.fetchAttendance(username.trim(), password)
                     val fetched: AttendanceResult = fetchResult.attendance
 
