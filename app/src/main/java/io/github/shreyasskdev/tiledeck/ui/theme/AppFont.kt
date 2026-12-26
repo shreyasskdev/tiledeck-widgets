@@ -11,16 +11,16 @@ import io.github.shreyasskdev.tiledeck.R
  * the same text settings work for either.
  */
 enum class AppFont(val label: String, @param:FontRes val resId: Int, val maxWeight: Int) {
-    /** Has weight and optical size only. It gets heavy-handed past Bold, so it stops there. */
-    Inter("Inter", R.font.inter, 700),
+    /** The default. Has roundness, width and slant besides weight and optical size. */
+    GoogleSansFlex("Google Sans Flex", R.font.google_sans_flex, 1000),
 
-    /** Also has roundness, width and slant. */
-    GoogleSansFlex("Google Sans Flex", R.font.google_sans_flex, 1000);
+    /** Has weight and optical size only. It gets heavy-handed past Bold, so it stops there. */
+    Inter("Inter", R.font.inter, 700);
 
     companion object {
-        fun from(name: String?): AppFont = entries.firstOrNull { it.name == name } ?: Inter
+        fun from(name: String?): AppFont = entries.firstOrNull { it.name == name } ?: GoogleSansFlex
     }
 }
 
 /** The font in use. The app and its widgets set it from the saved choice when they start. */
-var appFont: AppFont by mutableStateOf(AppFont.Inter)
+var appFont: AppFont by mutableStateOf(AppFont.GoogleSansFlex)
