@@ -11,17 +11,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Runs the repository against canned answers, with the profile page blocked as it is on the live site. */
 class EtlabRepositoryTest {
 
-    private val requests = mutableListOf<Pair<String, String>>()
+    // The repository asks for several things at once, so this is filled from several threads.
+    private val requests = CopyOnWriteArrayList<Pair<String, String>>()
 
-    private fun repository(login: String) = EtlabRepository(
+    private fun repository(login: String, answer: (endpoint: String, token: String) -> String? = { _, _ -> null }) = EtlabRepository(
         OkHttpClient.Builder().addInterceptor { chain ->
             val endpoint = chain.request().url.pathSegments.last()
             requests += endpoint to Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
-            val body = when (endpoint) {
+            val token = chain.request().header("Authorization").orEmpty().removePrefix("Bearer ")
+            val body = answer(endpoint, token) ?: when (endpoint) {
                 "login" -> login
                 "attendancebysubject" ->
                     """{"login":true,"subjects":[{"code":"CST301","subject":"FLAT","total_subject":"9/10","percentage_subject":"90%"}]}"""
@@ -59,5 +65,56 @@ class EtlabRepositoryTest {
         val etlab = repository("""{"login":true,"access_token":"t","sem_id":null}""")
         assertEquals(9, etlab.fetchAttendance("b", "p").attendance.totalPresent)
         assertTrue(bodyOf("attendancebysubject").contains("\"sem_id\":\"\""))
+    }
+
+    @Test
+    fun `attendance, timetable and today's marks are asked for at the same time`() = runBlocking {
+        val together = CountDownLatch(3)
+        var allArrived = true
+        val etlab = repository("""{"login":true,"access_token":"t","sem_id":42}""") { endpoint, _ ->
+            if (endpoint != "login") {
+                together.countDown()
+                // Nobody gets an answer until all three have asked.
+                if (!together.await(5, TimeUnit.SECONDS)) allArrived = false
+            }
+            when (endpoint) {
+                "timetable" -> listOf("M", "T", "W", "Th", "F").joinToString(",", """{"login":true,"timetable":[""", "]}") {
+                    """{"day":"$it","sub":[{"hour":1,"subject":"FLAT"},{"hour":2,"subject":"DBMS"}]}"""
+                }
+                "attendancebydaydate" -> """{"login":true,"attends":[{"hour":2,"attendance":"absent"}]}"""
+                else -> null
+            }
+        }
+        val fetched = etlab.fetchAttendance("c", "p")
+
+        assertTrue("all three were waiting together", allArrived)
+        assertEquals(9, fetched.attendance.totalPresent)
+        val marks = fetched.timetable!!.timetable.flatMap { day -> day.subjects.map { Triple(day.day, it.hour, it.attendanceStatus) } }
+            .filter { it.third != null }
+        val today = mapOf(1 to "M", 2 to "T", 3 to "W", 4 to "Th", 5 to "F")[LocalDate.now().dayOfWeek.value]
+        assertEquals("only today's row is marked", listOfNotNull(today?.let { Triple(it, 2, "absent") }), marks)
+    }
+
+    @Test
+    fun `a session that expires during several requests is renewed once`() = runBlocking {
+        var logins = 0
+        val etlab = repository("") { endpoint, token ->
+            when {
+                endpoint == "login" -> """{"login":true,"access_token":"t${++logins}","sem_id":42}"""
+                token == "t1" && endpoint != "attendancebydayperiod" -> """{"login":false}"""
+                else -> null
+            }
+        }
+        etlab.fetchMonth("d", "p", 2026, 12)
+        assertTrue(etlab.fetchCoursework("d", "p").assignments.isEmpty())
+        assertEquals(2, logins)
+    }
+
+    @Test
+    fun `attendance still loads when the timetable fails`() = runBlocking {
+        val etlab = repository("""{"login":true,"access_token":"t","sem_id":42}""")
+        val fetched = etlab.fetchAttendance("e", "p")
+        assertEquals(9, fetched.attendance.totalPresent)
+        assertEquals(null, fetched.timetable)
     }
 }

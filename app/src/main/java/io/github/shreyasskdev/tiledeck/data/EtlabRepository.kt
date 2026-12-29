@@ -1,6 +1,8 @@
 package io.github.shreyasskdev.tiledeck.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -41,12 +43,19 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
             val login = login(username, password)
             val accessToken = login.accessToken
             val semesterId = runCatching { currentSemester(login) }.getOrNull()
-            val attendance = fetchAttendanceBySubject(accessToken, semesterId.orEmpty())
-            val timetable = runCatching {
-                fetchTimetable(accessToken, semesterId)
-            }.getOrNull()
+            val today = LocalDate.now()
+            // These don't need each other's answers, so they are asked for at the same time.
+            val result = coroutineScope {
+                val timetable = async { runCatching { fetchTimetable(accessToken) }.getOrNull() }
+                val marks = async {
+                    if (semesterId.isNullOrBlank()) emptyMap()
+                    else runCatching { fetchDailyAttendance(accessToken, today, semesterId) }.getOrDefault(emptyMap())
+                }
+                val attendance = fetchAttendanceBySubject(accessToken, semesterId.orEmpty())
+                FetchResult(attendance, timetable.await()?.withMarks(today, marks.await()))
+            }
             if (semesterId != null) session = Session(username, password, accessToken, semesterId)
-            FetchResult(attendance, timetable)
+            result
         }
 
     /** Every recorded period of one month, for the calendar. */
@@ -65,41 +74,56 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
     /** Assignments and this semester's marks. */
     override suspend fun fetchCoursework(username: String, password: String): Coursework =
         withSession(username, password) { s ->
-            val assignments = Coursework.assignmentsFromEtlab(
-                postForObject(
-                    "assignments", s.accessToken,
-                    JSONObject().put("filter", "").put("sem_id", "").put("sort", ""),
-                )
-            )
-            val semester = JSONObject().put("sem_id", s.semesterId)
-            val sessionals = sortedMapOf<Int, List<Mark>>()
-            for (exam in 1..MAX_SESSIONALS) {
-                val marks = Coursework.marksFromEtlab(
-                    postForArray(
-                        "resultsessional", s.accessToken,
-                        JSONObject().put("sem_id", s.semesterId).put("session", exam.toString()),
+            // The four lists don't need each other's answers, so they are asked for at the same time.
+            coroutineScope {
+                val assignments = async {
+                    Coursework.assignmentsFromEtlab(
+                        postForObject(
+                            "assignments", s.accessToken,
+                            JSONObject().put("filter", "").put("sem_id", "").put("sort", ""),
+                        )
                     )
+                }
+                val internals = async {
+                    Coursework.marksFromEtlab(
+                        postForArray("resultinternal", s.accessToken, JSONObject().put("sem_id", s.semesterId))
+                    )
+                }
+                val moduleTests = async {
+                    Coursework.moduleTestsFromEtlab(
+                        postForObject("resultmoduletest", s.accessToken, JSONObject().put("sem_id", s.semesterId))
+                    )
+                }
+                val sessionals = fetchSessionals(s)
+                Coursework(
+                    assignments = assignments.await(),
+                    marks = Marks(sessionals, internals.await(), moduleTests.await()),
+                    updatedAt = System.currentTimeMillis(),
                 )
-                // Exams are held in order, so the first empty one ends the list.
-                if (marks.isEmpty()) break
-                sessionals[exam] = marks
             }
-            Coursework(
-                assignments = assignments,
-                marks = Marks(
-                    sessionals = sessionals,
-                    internals = Coursework.marksFromEtlab(postForArray("resultinternal", s.accessToken, semester)),
-                    moduleTests = Coursework.moduleTestsFromEtlab(postForObject("resultmoduletest", s.accessToken, semester)),
-                ),
-                updatedAt = System.currentTimeMillis(),
-            )
         }
+
+    /** One request after another: exams are held in order, so the first empty one ends the list. */
+    private fun fetchSessionals(s: Session): Map<Int, List<Mark>> {
+        val sessionals = sortedMapOf<Int, List<Mark>>()
+        for (exam in 1..MAX_SESSIONALS) {
+            val marks = Coursework.marksFromEtlab(
+                postForArray(
+                    "resultsessional", s.accessToken,
+                    JSONObject().put("sem_id", s.semesterId).put("session", exam.toString()),
+                )
+            )
+            if (marks.isEmpty()) break
+            sessionals[exam] = marks
+        }
+        return sessionals
+    }
 
     /**
      * Runs [block] with a logged-in session. The session is kept in memory and reused, because
      * Etlab rate-limits logins; it is renewed once when Etlab rejects it.
      */
-    private suspend fun <T> withSession(username: String, password: String, block: (Session) -> T): T =
+    private suspend fun <T> withSession(username: String, password: String, block: suspend (Session) -> T): T =
         withContext(Dispatchers.IO) {
             session?.takeIf { it.username == username && it.password == password }?.let { known ->
                 try {
@@ -291,7 +315,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
         }
     }
 
-    private fun fetchTimetable(accessToken: String, semesterId: String?): TimetableResult {
+    private fun fetchTimetable(accessToken: String): TimetableResult {
         val payload = JSONObject().toString()
 
         val request = Request.Builder()
@@ -314,13 +338,6 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
             val timetableJson = json.optJSONArray("timetable")
                 ?: throw ParsingException("No timetable found in Etlab's response.")
 
-            val today = LocalDate.now()
-            val todayAttendance = semesterId
-                ?.takeIf { it.isNotBlank() }
-                ?.let { id -> runCatching { fetchDailyAttendance(accessToken, today, id) }.getOrNull() }
-                .orEmpty()
-            val todayKey = etlabDayKey(today)
-
             val days = mutableListOf<TimetableDayResult>()
             for (i in 0 until timetableJson.length()) {
                 val dayJson = timetableJson.optJSONObject(i) ?: continue
@@ -332,13 +349,21 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
                     val subJson = subjectsJson.optJSONObject(j) ?: continue
                     val hour = subJson.optInt("hour", 0)
                     val subject = subJson.optString("subject", "").trim()
-                    val attendanceStatus = if (day == todayKey) todayAttendance[hour] else null
-                    subjects.add(TimetableSubjectResult(hour, subject, attendanceStatus))
+                    subjects.add(TimetableSubjectResult(hour, subject))
                 }
                 days.add(TimetableDayResult(day, subjects))
             }
             return TimetableResult(days, System.currentTimeMillis())
         }
+    }
+
+    /** Adds today's present and absent marks, by hour, to today's row. */
+    private fun TimetableResult.withMarks(today: LocalDate, marks: Map<Int, String>): TimetableResult {
+        val todayKey = etlabDayKey(today) ?: return this
+        return copy(timetable = timetable.map { day ->
+            if (day.day != todayKey) day
+            else day.copy(subjects = day.subjects.map { it.copy(attendanceStatus = marks[it.hour]) })
+        })
     }
 
     private fun fetchDailyAttendance(
