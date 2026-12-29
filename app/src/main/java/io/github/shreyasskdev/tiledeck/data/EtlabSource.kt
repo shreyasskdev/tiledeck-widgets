@@ -1,5 +1,6 @@
 package io.github.shreyasskdev.tiledeck.data
 
+import okhttp3.OkHttpClient
 import java.io.IOException
 
 /** Somewhere attendance, the calendar and coursework can be fetched from. */
@@ -9,8 +10,11 @@ interface EtlabSource {
     suspend fun fetchCoursework(username: String, password: String): Coursework
 }
 
+/** Shared, so that open connections to Etlab are reused between refreshes. */
+private val etlabClient by lazy { OkHttpClient() }
+
 /** Etlab's classic API, with its newer one as a backup. */
-fun etlabSource(): EtlabSource = FallbackSource(EtlabRepository(), StudentsApi())
+fun etlabSource(): EtlabSource = FallbackSource(EtlabRepository(etlabClient), StudentsApi(etlabClient))
 
 /**
  * Asks [primary] first and [backup] only when [primary] is unreachable or answers with something
