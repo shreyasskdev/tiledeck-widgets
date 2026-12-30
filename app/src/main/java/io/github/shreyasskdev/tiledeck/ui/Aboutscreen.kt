@@ -92,8 +92,6 @@ import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.Developer
 import io.github.shreyasskdev.tiledeck.data.DevelopersRepository
-import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
-import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -561,18 +559,17 @@ private fun appVersionName(context: Context): String = runCatching {
 // ═════════════════════════════════════════════════════════════════════════════
 //  Variable-font text animation (private to this file)
 //
-//  Each font axis gets its own animation. Geist only has the first:
+//  Each font axis gets its own animation:
 //    wght weight · wdth width · ROND roundness · slnt slant · opsz optical size
 //
 //  AnimatedFlexText  plays ONCE: every axis has its own spring/tween, start delay and
 //                    letter-by-letter stagger (words for long text)
 //  StaticFlexText    fixed axis values, no animation (cheap)
 //
-//  Uses the variable TTF of the chosen AppFont.
+//  Uses the variable TTF of Google Sans Flex.
 // ═════════════════════════════════════════════════════════════════════════════
 
 private data class AxisKey(
-    val font: AppFont,
     val w: Int, val wd: Int, val ro: Int, val g: Int, val s: Int, val o: Int,
 )
 
@@ -580,13 +577,11 @@ private fun axisKey(
     w: Float, wd: Float, ro: Float, g: Float, s: Float, o: Float,
     fine: Boolean = false,
 ): AxisKey {
-    val font = appFont
     // Animated text snaps to small steps so the typeface cache gets hits.
     fun q(v: Float, step: Int): Int =
         if (fine) v.roundToInt() else (v / step).roundToInt() * step
     return AxisKey(
-        font = font,
-        w = q(w, 10).coerceIn(1, font.maxWeight),
+        w = q(w, 10).coerceIn(1, 1000),
         wd = q(wd, 2).coerceAtLeast(1),
         ro = q(ro, 5).coerceIn(0, 100),
         g = q(g, 5),
@@ -603,7 +598,7 @@ private fun familyFor(k: AxisKey): FontFamily {
     return familyCache.getOrPut(k) {
         FontFamily(
             Font(
-                resId = k.font.resId,
+                resId = R.font.google_sans_flex,
                 weight = FontWeight(k.w),
                 variationSettings = FontVariation.Settings(
                     FontVariation.weight(k.w),
@@ -716,7 +711,7 @@ private class AxisSpec(
 private object FlexTypefaces {
     private const val MAX_ENTRIES = 2400
     private val lock = Any()
-    private val fontFiles = mutableMapOf<AppFont, File>()
+    private var fontFile: File? = null
 
     private val cache = object : LinkedHashMap<AxisKey, FontFamily>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<AxisKey, FontFamily>?): Boolean =
@@ -724,22 +719,22 @@ private object FlexTypefaces {
     }
 
     /** Copies the variable TTF out of res/font once, so typefaces can be built from a file. */
-    private fun fontFile(context: Context, font: AppFont): File? = synchronized(lock) {
-        fontFiles[font] ?: runCatching {
-            val out = File(context.cacheDir, "${font.name}_anim.ttf")
+    private fun fontFile(context: Context): File? = synchronized(lock) {
+        fontFile ?: runCatching {
+            val out = File(context.cacheDir, "GoogleSansFlex_anim.ttf")
             if (!out.exists() || out.length() == 0L) {
-                val tmp = File(context.cacheDir, "${font.name}_anim.ttf.tmp")
-                context.resources.openRawResource(font.resId).use { input ->
+                val tmp = File(context.cacheDir, "GoogleSansFlex_anim.ttf.tmp")
+                context.resources.openRawResource(R.font.google_sans_flex).use { input ->
                     tmp.outputStream().use { input.copyTo(it) }
                 }
                 tmp.renameTo(out)
             }
             out
-        }.getOrNull()?.also { fontFiles[font] = it }
+        }.getOrNull()?.also { fontFile = it }
     }
 
     fun prepare(context: Context) {
-        fontFile(context, appFont)
+        fontFile(context)
     }
 
     fun get(context: Context, k: AxisKey): FontFamily {
@@ -750,7 +745,7 @@ private object FlexTypefaces {
     }
 
     private fun build(context: Context, k: AxisKey): FontFamily {
-        val file = fontFile(context, k.font) ?: return familyFor(k)
+        val file = fontFile(context) ?: return familyFor(k)
         val typeface = runCatching {
             Typeface.Builder(file)
                 .setFontVariationSettings(

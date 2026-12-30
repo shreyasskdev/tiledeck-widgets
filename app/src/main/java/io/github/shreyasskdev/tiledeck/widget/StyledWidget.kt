@@ -494,7 +494,7 @@ private fun Frame.TitleRow(title: String, end: String) {
 @Composable
 private fun Frame.Label(text: String, size: Float, color: ColorProvider, weight: Int = 400, maxWidth: Float? = null, lines: Int = 1) {
     val density = LocalContext.current.resources.displayMetrics.density
-    BitmapText(text, size.u.value * density, color, weight, maxLines = lines, maxWidth = maxWidth?.let { it.coerceAtLeast(12f).u }, shrinkLine = lines == 1)
+    InterText(text, size.u.value * density, color, weight, maxLines = lines, maxWidth = maxWidth?.let { it.coerceAtLeast(12f).u }, shrinkLine = lines == 1)
 }
 
 @Composable

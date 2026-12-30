@@ -192,7 +192,6 @@ private fun TotalCard(overall: Double, cutoffs: Cutoffs) {
         LimitTextScale {
             FlexText(
                 text = "%.1f%%".format(overall),
-                number = true,
                 weight = 700,
                 style = MaterialTheme.typography.displayLarge.copy(letterSpacing = (-0.03).em),
             )
@@ -249,7 +248,6 @@ internal fun StatsRow(vararg stats: Stat) {
                     Column {
                         FlexText(
                             text = stat.value.toString(),
-                            number = true,
                             weight = 700,
                             style = MaterialTheme.typography.headlineMedium,
                             color = if (stat.bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
@@ -304,7 +302,6 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
             Spacer(Modifier.size(12.dp))
             FlexText(
                 text = "%.0f%%".format(subject.percent),
-                number = true,
                 weight = 700,
                 style = MaterialTheme.typography.titleLarge,
                 color = standingColor(subject.percent, cutoffs),

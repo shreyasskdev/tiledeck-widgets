@@ -212,7 +212,7 @@ private fun MarkList(marks: List<Mark>, empty: String) {
                     Chip(mark.obtained.ifEmpty { "--" }, ChipTone.Neutral)
                 } else {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        FlexText(text = mark.obtained, number = true, weight = 700, style = MaterialTheme.typography.headlineSmall)
+                        FlexText(text = mark.obtained, weight = 700, style = MaterialTheme.typography.headlineSmall)
                         if (mark.max.isNotEmpty()) {
                             Text(
                                 " / ${mark.max}",
