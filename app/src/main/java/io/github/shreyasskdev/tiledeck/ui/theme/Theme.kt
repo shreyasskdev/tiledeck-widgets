@@ -1,5 +1,9 @@
 package io.github.shreyasskdev.tiledeck.ui.theme
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -25,8 +29,11 @@ enum class ThemeMode(val label: String) {
     }
 }
 
-// The app is black, white and gray. Green (tertiary) and red (error) are kept for attendance,
-// so a color always means something. Widgets don't use these; they follow the wallpaper.
+/** Android can make a color scheme from the wallpaper since version 12. */
+val hasWallpaperColors: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+// Without wallpaper colors the app is black, white and gray. Green (tertiary) and red (error) are
+// kept for attendance, so a color always means something.
 
 private fun neutralScheme(
     base: ColorScheme,
@@ -109,13 +116,22 @@ private val DarkScheme = neutralScheme(
 @Composable
 fun AttendanceTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),   // follows system automatically
+    wallpaperColors: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val context = LocalContext.current
     val font = appFont
     val largeText = LocalDensity.current.fontScale > 1.3f
 
+    val colorScheme = when {
+        wallpaperColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        darkTheme -> DarkScheme
+        else -> LightScheme
+    }
+
     MaterialExpressiveTheme(
-        colorScheme = if (darkTheme) DarkScheme else LightScheme,
+        colorScheme = colorScheme,
         typography = remember(font, largeText) { appTypography(font, hyphenate = largeText) },
         shapes = AppShapes,
         content = content,

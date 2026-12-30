@@ -188,6 +188,13 @@ class AttendancePrefs(context: Context) {
 
     fun getThemeMode(): String? = prefs.getString(KEY_THEME_MODE, null)
 
+    fun saveWallpaperColors(use: Boolean) {
+        prefs.edit().putBoolean(KEY_WALLPAPER_COLORS, use).commit()   // synchronous
+    }
+
+    /** On unless it was turned off. */
+    fun getWallpaperColors(): Boolean = prefs.getBoolean(KEY_WALLPAPER_COLORS, true)
+
     fun saveFont(name: String) {
         prefs.edit().putString(KEY_FONT, name).commit()   // synchronous
     }
@@ -232,6 +239,7 @@ class AttendancePrefs(context: Context) {
         private const val KEY_CUTOFF_EXCELLENT = "cutoff_excellent"
         private const val KEY_INCLUDE_DUTY_LEAVE = "include_duty_leave"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_WALLPAPER_COLORS = "wallpaper_colors"
         private const val KEY_FONT = "font"
         private const val KEY_DISPLAY_NAME = "display_name"
         private const val KEY_REJECTED_LOGINS = "rejected_logins"

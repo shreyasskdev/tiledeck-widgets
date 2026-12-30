@@ -119,9 +119,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs = remember { AttendancePrefs(this) }
             var themeMode by remember { mutableStateOf(ThemeMode.from(prefs.getThemeMode())) }
+            var wallpaperColors by remember { mutableStateOf(prefs.getWallpaperColors()) }
             val darkTheme = themeMode.isDark()
 
-            AttendanceTheme(darkTheme = darkTheme) {
+            AttendanceTheme(darkTheme = darkTheme, wallpaperColors = wallpaperColors) {
                 SideEffect {
                     val controller = WindowCompat.getInsetsController(window, window.decorView)
                     controller.isAppearanceLightStatusBars = !darkTheme
@@ -137,6 +138,11 @@ class MainActivity : ComponentActivity() {
                         onThemeModeChange = { mode ->
                             themeMode = mode
                             AppScope.scope.launch { prefs.saveThemeMode(mode.name) }
+                        },
+                        wallpaperColors = wallpaperColors,
+                        onWallpaperColorsChange = { use ->
+                            wallpaperColors = use
+                            AppScope.scope.launch { prefs.saveWallpaperColors(use) }
                         },
                     )
                 }
@@ -230,7 +236,12 @@ suspend fun refreshAttendanceWidgets(context: Context) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit) {
+fun AttendanceExpressiveApp(
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    wallpaperColors: Boolean,
+    onWallpaperColorsChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val prefs = remember { AttendancePrefs(context) }
     val uiPrefs = remember { context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE) }
@@ -710,6 +721,8 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                                     },
                                     themeMode = themeMode,
                                     onThemeModeChange = onThemeModeChange,
+                                    wallpaperColors = wallpaperColors,
+                                    onWallpaperColorsChange = onWallpaperColorsChange,
                                     onFontChange = { new ->
                                         // Saved first: a widget drawn in between reads the saved font.
                                         prefs.saveFont(new.name)
