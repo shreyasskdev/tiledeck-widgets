@@ -2,11 +2,22 @@ package io.github.shreyasskdev.tiledeck.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class TimetableResult(
     val timetable: List<TimetableDayResult>,
     val updatedAt: Long
 ) {
+    /** Attendance marks belong to the day they were fetched on. On any other day they are left out. */
+    fun forDay(today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): TimetableResult {
+        if (Instant.ofEpochMilli(updatedAt).atZone(zone).toLocalDate() == today) return this
+        return copy(timetable = timetable.map { day ->
+            day.copy(subjects = day.subjects.map { it.copy(attendanceStatus = null) })
+        })
+    }
+
     fun toJson(): String {
         val json = JSONObject()
         val daysArray = JSONArray()

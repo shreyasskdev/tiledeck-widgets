@@ -2,9 +2,14 @@ package io.github.shreyasskdev.tiledeck.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONObject
+import java.security.KeyStore
 
 /**
  * Stores the Etlab username/password and the last fetched attendance result
@@ -26,11 +31,47 @@ class AttendancePrefs(context: Context) {
     // ── Credentials ──────────────────────────────────────────────────────────
 
     fun saveCredentials(username: String, password: String) {
-        if (username != getUsername()) clearCache()
-        prefs.edit()
+        val editor = prefs.edit()
+        // Another account's pages must never show up after switching users.
+        if (username != getUsername()) {
+            prefs.all.keys.filter { it.startsWith(CACHE_PREFIX) }.forEach { editor.remove(it) }
+            editor.remove(KEY_LAST_RESULT).remove(KEY_LAST_TIMETABLE).remove(KEY_LAST_UPDATED)
+        }
+        editor
             .putString(KEY_USERNAME, username)
             .putString(KEY_PASSWORD, password)
             .commit()   // synchronous: widget reads this immediately after
+    }
+
+    /** Signs [username] in and keeps what was fetched for them, as one step. */
+    fun saveSignIn(username: String, password: String, fetched: EtlabRepository.FetchResult) =
+        synchronized(accountLock) {
+            saveCredentials(username, password)
+            saveFetched(fetched)
+        }
+
+    /** Keeps a background refresh, unless another account signed in while it was running. */
+    fun saveRefresh(username: String, fetched: EtlabRepository.FetchResult): Boolean =
+        synchronized(accountLock) {
+            if (getUsername() != username) return false
+            saveFetched(fetched)
+            true
+        }
+
+    private fun saveFetched(fetched: EtlabRepository.FetchResult) {
+        saveLastResult(fetched.attendance)
+        fetched.timetable?.let { saveLastTimetable(it) }
+        prefs.edit().remove(KEY_REJECTED_LOGINS).commit()
+        savedFetches.update { it + 1 }
+    }
+
+    // ── Rejected background logins ───────────────────────────────────────────
+
+    /** How often in a row Etlab turned down the saved login in the background. */
+    fun getRejectedLogins(): Int = prefs.getInt(KEY_REJECTED_LOGINS, 0)
+
+    fun addRejectedLogin() {
+        prefs.edit().putInt(KEY_REJECTED_LOGINS, getRejectedLogins() + 1).commit()
     }
 
     fun getUsername(): String? = prefs.getString(KEY_USERNAME, null)
@@ -159,56 +200,78 @@ class AttendancePrefs(context: Context) {
 
     fun getCache(key: String): String? = prefs.getString(CACHE_PREFIX + key, null)
 
-    /** Another account's pages must never show up after switching users. */
-    fun clearCache() {
-        val editor = prefs.edit()
-        prefs.all.keys.filter { it.startsWith(CACHE_PREFIX) }.forEach { editor.remove(it) }
-        editor.commit()
-    }
+    companion object {
+        private val savedFetches = MutableStateFlow(0)
 
-    private companion object {
-        const val PREFS_FILE = "etlab_attendance_prefs"
+        /** Changes whenever new attendance is saved, so an open screen can show it. */
+        val fetches: StateFlow<Int> get() = savedFetches
 
-        const val KEY_USERNAME = "username"
-        const val KEY_PASSWORD = "password"
-        const val KEY_LAST_RESULT = "last_result"
-        const val KEY_LAST_TIMETABLE = "last_timetable"
-        const val KEY_LAST_UPDATED = "last_updated"
-        const val KEY_SUBJECT_NAMES = "subject_names"
-        const val KEY_USE_CUSTOM_NAMES = "use_custom_names"
-        const val KEY_REFRESH_INTERVAL = "refresh_interval_minutes"
-        const val KEY_CUTOFF_SAFE = "cutoff_safe"
-        const val KEY_CUTOFF_EXCELLENT = "cutoff_excellent"
-        const val KEY_INCLUDE_DUTY_LEAVE = "include_duty_leave"
-        const val KEY_THEME_MODE = "theme_mode"
-        const val KEY_FONT = "font"
-        const val KEY_DISPLAY_NAME = "display_name"
-        const val CACHE_PREFIX = "cache_"
+        private val accountLock = Any()
+
+        private const val TAG = "AttendancePrefs"
+        private const val PREFS_FILE = "etlab_attendance_prefs"
+
+        private const val KEY_USERNAME = "username"
+        private const val KEY_PASSWORD = "password"
+        private const val KEY_LAST_RESULT = "last_result"
+        private const val KEY_LAST_TIMETABLE = "last_timetable"
+        private const val KEY_LAST_UPDATED = "last_updated"
+        private const val KEY_SUBJECT_NAMES = "subject_names"
+        private const val KEY_USE_CUSTOM_NAMES = "use_custom_names"
+        private const val KEY_REFRESH_INTERVAL = "refresh_interval_minutes"
+        private const val KEY_CUTOFF_SAFE = "cutoff_safe"
+        private const val KEY_CUTOFF_EXCELLENT = "cutoff_excellent"
+        private const val KEY_INCLUDE_DUTY_LEAVE = "include_duty_leave"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_FONT = "font"
+        private const val KEY_DISPLAY_NAME = "display_name"
+        private const val KEY_REJECTED_LOGINS = "rejected_logins"
+        private const val CACHE_PREFIX = "cache_"
 
         // Volatile because it may be touched from Activity + Worker + Glance
         // threads. Double-checked locking keeps us to one instance per process.
         @Volatile
         private var instance: SharedPreferences? = null
 
-        fun getOrCreate(appContext: Context): SharedPreferences {
+        private fun getOrCreate(appContext: Context): SharedPreferences {
             instance?.let { return it }
             synchronized(this) {
                 instance?.let { return it }
 
-                val masterKey = MasterKey.Builder(appContext)
-                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                    .build()
-
-                val created = EncryptedSharedPreferences.create(
-                    appContext,
-                    PREFS_FILE,
-                    masterKey,
-                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                )
-                instance = created
-                return created
+                val opened = runCatching { open(appContext) }
+                    // Android's key store sometimes fails for a moment, so ask twice.
+                    .recoverCatching {
+                        Log.w(TAG, "Couldn't open the saved data, trying again", it)
+                        Thread.sleep(200)
+                        open(appContext)
+                    }
+                    // The key no longer fits the file, for example after moving to another phone.
+                    // Nothing in it can be read again, so start fresh instead of crashing every time.
+                    .getOrElse {
+                        Log.e(TAG, "Saved data can't be read, starting fresh", it)
+                        appContext.deleteSharedPreferences(PREFS_FILE)
+                        runCatching {
+                            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                                .deleteEntry(MasterKey.DEFAULT_MASTER_KEY_ALIAS)
+                        }
+                        open(appContext)
+                    }
+                instance = opened
+                return opened
             }
+        }
+
+        private fun open(appContext: Context): SharedPreferences {
+            val masterKey = MasterKey.Builder(appContext)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            return EncryptedSharedPreferences.create(
+                appContext,
+                PREFS_FILE,
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
         }
     }
 }

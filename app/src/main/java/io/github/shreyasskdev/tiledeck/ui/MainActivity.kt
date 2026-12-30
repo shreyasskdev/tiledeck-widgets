@@ -54,6 +54,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -218,7 +219,7 @@ suspend fun refreshAttendanceWidgets(context: Context) {
         TimetableWidget().updateAll(appContext)
 
         // Keep the clock-driven timetable updates (period highlight, header) ticking.
-        scheduleNextTimetableTick(appContext)
+        if (timetableIds.isNotEmpty()) scheduleNextTimetableTick(appContext)
     } catch (e: Exception) {
         Log.e(TAG, "refreshAttendanceWidgets failed", e)
     }
@@ -251,6 +252,9 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     var saveState by remember { mutableStateOf(SaveState.Idle) }
 
     var result by remember { mutableStateOf(prefs.getLastResult()) }
+    // A background refresh, or one started before the screen was rotated, also lands here.
+    val fetches by AttendancePrefs.fetches.collectAsState()
+    LaunchedEffect(fetches) { result = withContext(Dispatchers.IO) { prefs.getLastResult() } }
     var nameOverrides by remember { mutableStateOf(prefs.getSubjectNames()) }
     var useCustomNames by remember { mutableStateOf(prefs.getUseCustomNames()) }
     var refreshInterval by remember { mutableStateOf(prefs.getRefreshIntervalMinutes()) }
@@ -295,9 +299,9 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     }
 
     LaunchedEffect(Unit) {
-        val checked = UpdateChecker.check(context.applicationContext, force = true)
+        val checked = UpdateChecker.check(context.applicationContext)
         updateStatus = checked
-        lastCheckedAt = System.currentTimeMillis()
+        lastCheckedAt = UpdateChecker.lastCheckedAt(context.applicationContext)
         if (checked is UpdateStatus.Available) {
             showUpdateDialog = true
         }
@@ -306,20 +310,23 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     BackHandler(enabled = showAbout) { showAbout = false }
 
     val onFetchAttendance: () -> Unit = {
-        if (username.isNotBlank() && password.isNotBlank()) {
+        // Kept as they are now: the fields can still be edited while this runs.
+        val user = username.trim()
+        val pass = password
+        if (user.isEmpty() || pass.isBlank()) {
+            status = "Add your Etlab username and password in Settings first."
+        } else {
             loading = true
             status = null
             val appContext = context.applicationContext
             AppScope.scope.launch {
                 try {
                     val repo = etlabSource()
-                    val fetchResult = repo.fetchAttendance(username.trim(), password)
+                    val fetchResult = repo.fetchAttendance(user, pass)
                     val fetched: AttendanceResult = fetchResult.attendance
 
-                    val switchedUser = prefs.getUsername() != username.trim()
-                    prefs.saveCredentials(username.trim(), password)
-                    prefs.saveLastResult(fetched)
-                    fetchResult.timetable?.let { prefs.saveLastTimetable(it) }
+                    val switchedUser = prefs.getUsername() != user
+                    prefs.saveSignIn(user, pass, fetchResult)
 
                     refreshAttendanceWidgets(appContext)
                     AttendanceWorker.schedulePeriodic(appContext)
@@ -335,7 +342,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                 } catch (e: InvalidCredentialsException) {
                     withContext(Dispatchers.Main) { status = "Invalid username or password." }
                 } catch (e: Exception) {
-                    withContext(Dispatchers.Main) { status = "Couldn't fetch attendance: ${e.message}" }
+                    withContext(Dispatchers.Main) { status = friendlyError(e) }
                 } finally {
                     withContext(Dispatchers.Main) { loading = false }
                 }

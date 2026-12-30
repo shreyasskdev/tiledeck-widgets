@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -14,23 +15,37 @@ object UpdateChecker {
     // Throttle config
     private const val PREFS = "update_check_prefs"
     private const val KEY_LAST_CHECK = "last_check"
+    private const val KEY_FOUND = "found_update"
     private const val MIN_INTERVAL_MS = 60 * 60 * 1000L   // 1 hour
 
+    /** When GitHub last answered, or null if it never did. */
+    fun lastCheckedAt(context: Context): Long? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_LAST_CHECK, 0L).takeIf { it > 0 }
+
     /**
-     * Public entry point. Throttles checks so we don't hammer the GitHub API.
-     * Pass `force = true` to bypass the throttle.
+     * Public entry point. GitHub allows 60 requests an hour from one address, which a whole campus
+     * may share, so within an hour of the last check its answer is repeated instead.
+     * Pass `force = true` to ask GitHub anyway.
      */
     suspend fun check(context: Context, force: Boolean = false): UpdateStatus {
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val last = sp.getLong(KEY_LAST_CHECK, 0L)
 
-        if (!force && System.currentTimeMillis() - last < MIN_INTERVAL_MS) {
+        if (!force && System.currentTimeMillis() - last in 0 until MIN_INTERVAL_MS) {
             Log.d(TAG, "Skipping check — last check was ${(System.currentTimeMillis() - last) / 1000}s ago")
-            return UpdateStatus.UpToDate
+            val found = sp.getString(KEY_FOUND, null)
+                ?.let { runCatching { Gson().fromJson(it, UpdateStatus.Available::class.java) }.getOrNull() }
+            return found?.takeIf { isNewer(it.version, currentVersionName(context)) } ?: UpdateStatus.UpToDate
         }
 
         val result = performCheck(context)
-        sp.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+        // A failed check says nothing, so the next start tries again.
+        if (result !is UpdateStatus.Error) {
+            sp.edit()
+                .putLong(KEY_LAST_CHECK, System.currentTimeMillis())
+                .putString(KEY_FOUND, (result as? UpdateStatus.Available)?.let { Gson().toJson(it) })
+                .apply()
+        }
         return result
     }
 
