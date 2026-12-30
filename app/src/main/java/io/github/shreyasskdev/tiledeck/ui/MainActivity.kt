@@ -95,6 +95,7 @@ import io.github.shreyasskdev.tiledeck.widget.TotalPercentageWidget
 import io.github.shreyasskdev.tiledeck.widget.TIMETABLE_WIDGET_UPDATE_KEY
 import io.github.shreyasskdev.tiledeck.widget.TimetableWidget
 import io.github.shreyasskdev.tiledeck.widget.enqueueWidgetRefresh
+import io.github.shreyasskdev.tiledeck.widget.refreshStyledWidgets
 import io.github.shreyasskdev.tiledeck.widget.scheduleNextTimetableTick
 import io.github.shreyasskdev.tiledeck.work.AttendanceWorker
 import kotlinx.coroutines.Dispatchers
@@ -106,9 +107,12 @@ import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
 
 private const val UI_PREFS = "attendance_ui_prefs"
 private const val KEY_USE_SHORTHAND = "use_shorthand"
+private const val KEY_SKIPPED_SETUP = "skipped_setup"
 private const val TAG = "AttendanceUI"
 
 internal enum class SaveState { Idle, Saving, Saved }
+
+private enum class Screen { Setup, Main, About, Widgets }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -220,9 +224,10 @@ suspend fun refreshAttendanceWidgets(context: Context) {
         AttendanceWidget().updateAll(appContext)
         TotalPercentageWidget().updateAll(appContext)
         TimetableWidget().updateAll(appContext)
+        val styledTimetables = refreshStyledWidgets(appContext)
 
         // Keep the clock-driven timetable updates (period highlight, header) ticking.
-        if (timetableIds.isNotEmpty()) scheduleNextTimetableTick(appContext)
+        if (timetableIds.isNotEmpty() || styledTimetables > 0) scheduleNextTimetableTick(appContext)
     } catch (e: Exception) {
         Log.e(TAG, "refreshAttendanceWidgets failed", e)
     }
@@ -247,6 +252,8 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     val courseworkState = remember { CourseworkState(prefs, tabScope) }
 
     var showAbout by remember { mutableStateOf(false) }
+    var showWidgets by rememberSaveable { mutableStateOf(false) }
+    var skippedSetup by remember { mutableStateOf(uiPrefs.getBoolean(KEY_SKIPPED_SETUP, false)) }
 
     var account by remember { mutableStateOf(prefs.getAccount()) }
     var collegeId by rememberSaveable { mutableStateOf(account?.college?.id) }
@@ -317,6 +324,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     }
 
     BackHandler(enabled = showAbout) { showAbout = false }
+    BackHandler(enabled = showWidgets) { showWidgets = false }
 
     val fetchFor: (Account?) -> Unit = { target ->
         if (target == null) {
@@ -533,10 +541,15 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     }
 
     AnimatedContent(
-        targetState = showAbout,
+        targetState = when {
+            account == null && !skippedSetup -> Screen.Setup
+            showAbout -> Screen.About
+            showWidgets -> Screen.Widgets
+            else -> Screen.Main
+        },
         transitionSpec = {
             val duration = motionSpecMillis(reducedMotion, 320)
-            if (targetState) {
+            if (targetState != Screen.Main) {
                 slideInHorizontally(tween(duration)) { it } + fadeIn(tween(duration)) togetherWith
                         fadeOut(tween(motionSpecMillis(reducedMotion, 120)))
             } else {
@@ -544,10 +557,17 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                         slideOutHorizontally(tween(duration)) { it } + fadeOut(tween(duration))
             }
         },
-        label = "AboutScreenTransition",
-    ) { aboutOpen ->
-        if (aboutOpen) {
+        label = "ScreenTransition",
+    ) { screen ->
+        if (screen == Screen.Setup) {
+            SetupGuide(signInCard, onSkip = {
+                skippedSetup = true
+                uiPrefs.edit().putBoolean(KEY_SKIPPED_SETUP, true).apply()
+            })
+        } else if (screen == Screen.About) {
             AboutScreen(onBack = { showAbout = false })
+        } else if (screen == Screen.Widgets) {
+            WidgetsScreen(onBack = { showWidgets = false })
         } else {
             Scaffold(
                 modifier = Modifier
@@ -766,6 +786,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                                         AttendanceWorker.schedulePeriodic(context.applicationContext, minutes)
                                     },
                                     onOpenAbout = { showAbout = true },
+                                    onOpenWidgets = { showWidgets = true },
                                     updateStatus = updateStatus,
                                     lastCheckedAt = lastCheckedAt,
                                     onCheckForUpdates = onCheckForUpdates,
