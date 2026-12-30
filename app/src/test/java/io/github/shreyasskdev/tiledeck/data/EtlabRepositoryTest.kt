@@ -9,6 +9,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -116,5 +117,21 @@ class EtlabRepositoryTest {
         val fetched = etlab.fetchAttendance("e", "p")
         assertEquals(9, fetched.attendance.totalPresent)
         assertEquals(null, fetched.timetable)
+    }
+
+    @Test
+    fun `an outage page never reaches the student`() {
+        val etlab = repository("<html><head><title>503</title></head></html>")
+        val error = assertThrows(ParsingException::class.java) { runBlocking { etlab.fetchAttendance("f", "p") } }
+        assertFalse(error.message!!.contains("<"))
+        assertFalse(error.isRejectedLogin)
+    }
+
+    @Test
+    fun `a wrong password counts as a rejected login`() {
+        listOf("""{"login":false}""", """{"login":false,"error":"Incorrect username or password"}""").forEach { answer ->
+            val error = runCatching { runBlocking { repository(answer).fetchAttendance("g", "p") } }.exceptionOrNull()
+            assertTrue("$error", error!!.isRejectedLogin)
+        }
     }
 }

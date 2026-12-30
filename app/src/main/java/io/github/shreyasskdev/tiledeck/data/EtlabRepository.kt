@@ -191,8 +191,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
             val bodyText = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(bodyText) }.getOrNull()
                 ?: throw ParsingException(
-                    "Login response wasn't JSON. HTTP ${response.code}. " +
-                            "Body starts with: ${bodyText.take(300).replace("\n", " ")}"
+                    "Etlab isn't working properly right now (HTTP ${response.code}). Try again later."
                 )
 
             val loggedIn = json.optBoolean("login", false)

@@ -137,7 +137,7 @@ class TimetableWidget : GlanceAppWidget() {
             val updateTime = glanceState[TIMETABLE_WIDGET_UPDATE_KEY] ?: 0L
 
             val prefs = remember(updateTime) { AttendancePrefs(appContext) }
-            val timetable = prefs.getLastTimetable()
+            val timetable = prefs.getLastTimetable()?.forDay(LocalDate.now())
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
             val attendanceResult = prefs.getLastResultForDisplay()

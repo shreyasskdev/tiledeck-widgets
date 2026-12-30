@@ -27,7 +27,8 @@ internal fun openInstallPermissionSettings(context: Context) {
         val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
             data = Uri.parse("package:${context.packageName}")
         }
-        context.startActivity(intent)
+        // A few phones have no such page.
+        runCatching { context.startActivity(intent) }
     }
 }
 

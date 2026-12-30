@@ -98,3 +98,7 @@ class InvalidCredentialsException : Exception("Invalid username or password")
 class LoginRejectedException(message: String) : Exception(message)
 class SessionExpiredException : Exception("Etlab session expired")
 class ParsingException(message: String) : Exception(message)
+
+/** Etlab answered, and said no to this username and password. */
+internal val Throwable.isRejectedLogin: Boolean
+    get() = this is InvalidCredentialsException || this is LoginRejectedException

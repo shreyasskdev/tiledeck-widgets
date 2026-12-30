@@ -30,7 +30,7 @@ internal fun tabPadding(): PaddingValues {
     return PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 108.dp + navigationBar)
 }
 
-private fun friendlyError(e: Exception): String = when (e) {
+internal fun friendlyError(e: Exception): String = when (e) {
     is InvalidCredentialsException -> "Etlab rejected your username or password."
     is IOException -> "Couldn't reach Etlab. Check your connection."
     else -> e.message ?: "Something went wrong."
