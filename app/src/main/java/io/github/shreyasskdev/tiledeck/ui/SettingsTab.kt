@@ -76,6 +76,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.shreyasskdev.tiledeck.BuildConfig
+import io.github.shreyasskdev.tiledeck.data.College
 import io.github.shreyasskdev.tiledeck.data.UpdateStatus
 import io.github.shreyasskdev.tiledeck.ui.theme.AnimatedFlexText
 import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
@@ -103,12 +104,7 @@ private const val CUTOFF_MAX = 99f
 
 @Composable
 internal fun SettingsTab(
-    username: String,
-    onUsernameChange: (String) -> Unit,
-    password: String,
-    onPasswordChange: (String) -> Unit,
-    loading: Boolean,
-    onLoginSave: () -> Unit,
+    signInCard: @Composable () -> Unit,
     displayName: String,
     onDisplayNameChange: (String) -> Unit,
     cutoffs: Cutoffs,
@@ -134,14 +130,7 @@ internal fun SettingsTab(
     ) {
         item {
             Section("Account") {
-                CredentialsCard(
-                    username = username,
-                    onUsernameChange = onUsernameChange,
-                    password = password,
-                    onPasswordChange = onPasswordChange,
-                    loading = loading,
-                    onSave = onLoginSave,
-                )
+                signInCard()
             }
         }
 
@@ -206,7 +195,9 @@ internal fun SettingsTab(
 // ───────────────────────────── Credentials ─────────────────────────────
 
 @Composable
-private fun CredentialsCard(
+internal fun CredentialsCard(
+    college: College?,
+    onCollegeChange: (College) -> Unit,
     username: String,
     onUsernameChange: (String) -> Unit,
     password: String,
@@ -230,6 +221,10 @@ private fun CredentialsCard(
         )
         Spacer(Modifier.height(16.dp))
 
+        CollegeField(college, onCollegeChange)
+
+        Spacer(Modifier.height(12.dp))
+
         ExpressiveField(
             value = username,
             onValueChange = onUsernameChange,
@@ -250,7 +245,7 @@ private fun CredentialsCard(
 
         Button(
             onClick = onSave,
-            enabled = !loading && username.isNotBlank() && password.isNotBlank(),
+            enabled = !loading && college != null && username.isNotBlank() && password.isNotBlank(),
             shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
@@ -270,7 +265,7 @@ private fun CredentialsCard(
 }
 
 @Composable
-private fun ExpressiveField(
+internal fun ExpressiveField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,

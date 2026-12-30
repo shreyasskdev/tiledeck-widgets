@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +78,9 @@ import androidx.glance.appwidget.updateAll
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import io.github.shreyasskdev.tiledeck.AppScope
 import io.github.shreyasskdev.tiledeck.data.ApkDownloader
+import io.github.shreyasskdev.tiledeck.data.Account
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
+import io.github.shreyasskdev.tiledeck.data.findCollege
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
 import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.InvalidCredentialsException
@@ -245,8 +248,10 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
 
     var showAbout by remember { mutableStateOf(false) }
 
-    var username by remember { mutableStateOf(prefs.getUsername() ?: "") }
-    var password by remember { mutableStateOf(prefs.getPassword() ?: "") }
+    var account by remember { mutableStateOf(prefs.getAccount()) }
+    var collegeId by rememberSaveable { mutableStateOf(account?.college?.id) }
+    var username by rememberSaveable { mutableStateOf(account?.username ?: "") }
+    var password by remember { mutableStateOf(account?.password ?: "") }
     var status by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var saveState by remember { mutableStateOf(SaveState.Idle) }
@@ -254,7 +259,11 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     var result by remember { mutableStateOf(prefs.getLastResult()) }
     // A background refresh, or one started before the screen was rotated, also lands here.
     val fetches by AttendancePrefs.fetches.collectAsState()
-    LaunchedEffect(fetches) { result = withContext(Dispatchers.IO) { prefs.getLastResult() } }
+    LaunchedEffect(fetches) {
+        val (savedAccount, savedResult) = withContext(Dispatchers.IO) { prefs.getAccount() to prefs.getLastResult() }
+        account = savedAccount
+        result = savedResult
+    }
     var nameOverrides by remember { mutableStateOf(prefs.getSubjectNames()) }
     var useCustomNames by remember { mutableStateOf(prefs.getUseCustomNames()) }
     var refreshInterval by remember { mutableStateOf(prefs.getRefreshIntervalMinutes()) }
@@ -309,29 +318,27 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
 
     BackHandler(enabled = showAbout) { showAbout = false }
 
-    val onFetchAttendance: () -> Unit = {
-        // Kept as they are now: the fields can still be edited while this runs.
-        val user = username.trim()
-        val pass = password
-        if (user.isEmpty() || pass.isBlank()) {
-            status = "Add your Etlab username and password in Settings first."
+    val fetchFor: (Account?) -> Unit = { target ->
+        if (target == null) {
+            status = "Sign in with your college, username and password first."
         } else {
             loading = true
             status = null
             val appContext = context.applicationContext
             AppScope.scope.launch {
                 try {
-                    val repo = etlabSource()
-                    val fetchResult = repo.fetchAttendance(user, pass)
+                    val repo = etlabSource(target.college)
+                    val fetchResult = repo.fetchAttendance(target.username, target.password)
                     val fetched: AttendanceResult = fetchResult.attendance
 
-                    val switchedUser = prefs.getUsername() != user
-                    prefs.saveSignIn(user, pass, fetchResult)
+                    val switchedUser = !target.isSameStudentAs(prefs.getAccount())
+                    prefs.saveSignIn(target, fetchResult)
 
                     refreshAttendanceWidgets(appContext)
                     AttendanceWorker.schedulePeriodic(appContext)
 
                     withContext(Dispatchers.Main) {
+                        account = target
                         result = fetched
                         if (switchedUser) {
                             calendarState.reset()
@@ -348,6 +355,22 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                 }
             }
         }
+    }
+
+    // Refreshing is for whoever is signed in. What is typed in the form counts once it is saved.
+    val onFetchAttendance: () -> Unit = { fetchFor(account) }
+    val signInCard: @Composable () -> Unit = {
+        val college = findCollege(collegeId)
+        CredentialsCard(
+            college = college,
+            onCollegeChange = { collegeId = it.id },
+            username = username,
+            onUsernameChange = { username = it },
+            password = password,
+            onPasswordChange = { password = it },
+            loading = loading,
+            onSave = { college?.let { fetchFor(Account(it, username.trim(), password)) } },
+        )
     }
 
     if (showUpdateDialog) {
@@ -566,7 +589,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                                 Spacer(Modifier.height(spacerHeight))
                                 io.github.shreyasskdev.tiledeck.ui.theme.FlexText(
                                     text = when (selectedTab) {
-                                        AppTab.Overview -> shownResult?.let { "Overall: %.1f%% • Tap refresh to update".format(it.overallPercent) } ?: "LBSCEK Etlab Portal"
+                                        AppTab.Overview -> shownResult?.let { "Overall: %.1f%% • Tap refresh to update".format(it.overallPercent) } ?: account?.college?.name ?: "Sign in to see your attendance"
                                         AppTab.Calendar -> "Every period, day by day"
                                         AppTab.Work -> "Assignments, sessionals & internals"
                                         AppTab.Customize -> "Personalize subject labels & shorthands"
@@ -652,6 +675,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                                         }
                                     },
                                     onRefresh = onFetchAttendance,
+                                    signInCard = signInCard.takeIf { account == null },
                                 )
                                 AppTab.Calendar -> CalendarTab(calendarState)
                                 AppTab.Work -> CourseworkTab(courseworkState)
@@ -711,12 +735,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                                     },
                                 )
                                 AppTab.Settings -> SettingsTab(
-                                    username = username,
-                                    onUsernameChange = { username = it },
-                                    password = password,
-                                    onPasswordChange = { password = it },
-                                    loading = loading,
-                                    onLoginSave = onFetchAttendance,
+                                    signInCard = signInCard,
                                     displayName = displayName,
                                     onDisplayNameChange = {
                                         displayName = it

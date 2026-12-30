@@ -30,30 +30,31 @@ class AttendancePrefs(context: Context) {
 
     // ── Credentials ──────────────────────────────────────────────────────────
 
-    fun saveCredentials(username: String, password: String) {
+    fun saveAccount(account: Account) {
         val editor = prefs.edit()
         // Another account's pages must never show up after switching users.
-        if (username != getUsername()) {
+        if (!account.isSameStudentAs(getAccount())) {
             prefs.all.keys.filter { it.startsWith(CACHE_PREFIX) }.forEach { editor.remove(it) }
             editor.remove(KEY_LAST_RESULT).remove(KEY_LAST_TIMETABLE).remove(KEY_LAST_UPDATED)
         }
         editor
-            .putString(KEY_USERNAME, username)
-            .putString(KEY_PASSWORD, password)
+            .putString(KEY_COLLEGE, account.college.id)
+            .putString(KEY_USERNAME, account.username)
+            .putString(KEY_PASSWORD, account.password)
             .commit()   // synchronous: widget reads this immediately after
     }
 
-    /** Signs [username] in and keeps what was fetched for them, as one step. */
-    fun saveSignIn(username: String, password: String, fetched: EtlabRepository.FetchResult) =
+    /** Signs [account] in and keeps what was fetched for it, as one step. */
+    fun saveSignIn(account: Account, fetched: EtlabRepository.FetchResult) =
         synchronized(accountLock) {
-            saveCredentials(username, password)
+            saveAccount(account)
             saveFetched(fetched)
         }
 
     /** Keeps a background refresh, unless another account signed in while it was running. */
-    fun saveRefresh(username: String, fetched: EtlabRepository.FetchResult): Boolean =
+    fun saveRefresh(account: Account, fetched: EtlabRepository.FetchResult): Boolean =
         synchronized(accountLock) {
-            if (getUsername() != username) return false
+            if (!account.isSameStudentAs(getAccount())) return false
             saveFetched(fetched)
             true
         }
@@ -74,9 +75,15 @@ class AttendancePrefs(context: Context) {
         prefs.edit().putInt(KEY_REJECTED_LOGINS, getRejectedLogins() + 1).commit()
     }
 
-    fun getUsername(): String? = prefs.getString(KEY_USERNAME, null)
-    fun getPassword(): String? = prefs.getString(KEY_PASSWORD, null)
-    fun hasCredentials(): Boolean = getUsername() != null && getPassword() != null
+    fun getAccount(): Account? {
+        val username = prefs.getString(KEY_USERNAME, null) ?: return null
+        val password = prefs.getString(KEY_PASSWORD, null) ?: return null
+        // Versions up to 2.6.0 only knew LBSCEK and didn't save a college.
+        val college = findCollege(prefs.getString(KEY_COLLEGE, LBSCEK.id)) ?: return null
+        return Account(college, username, password)
+    }
+
+    fun hasCredentials(): Boolean = getAccount() != null
 
     // ── Last fetched result ──────────────────────────────────────────────────
 
@@ -211,6 +218,7 @@ class AttendancePrefs(context: Context) {
         private const val TAG = "AttendancePrefs"
         private const val PREFS_FILE = "etlab_attendance_prefs"
 
+        private const val KEY_COLLEGE = "college"
         private const val KEY_USERNAME = "username"
         private const val KEY_PASSWORD = "password"
         private const val KEY_LAST_RESULT = "last_result"

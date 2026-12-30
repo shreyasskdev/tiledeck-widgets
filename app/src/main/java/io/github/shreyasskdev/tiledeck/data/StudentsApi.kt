@@ -16,17 +16,18 @@ import java.time.YearMonth
 
 /**
  * Talks to the API behind Etlab's newer "Etlab Students" app, at [ETLAB_STUDENTS_URL]. All colleges
- * share one address, so the college is named with [ETLAB_INSTITUTE_ID].
+ * share one address, so the [college] is named in each request.
  *
  * Etlab doesn't document this API. The endpoints and fields were learned from the open-source
  * ETBridge project (github.com/ET-Bridge/android).
  */
 class StudentsApi(
+    private val college: College,
     private val client: OkHttpClient = OkHttpClient(),
     private val today: () -> LocalDate = LocalDate::now,
 ) : EtlabSource {
 
-    private class Session(val username: String, val password: String, val token: String)
+    private class Session(val collegeId: String, val username: String, val password: String, val token: String)
 
     /** Signed in, but this request was turned away. */
     private class RefusedException(endpoint: String, code: Int) :
@@ -93,7 +94,7 @@ class StudentsApi(
     /** Runs [block] with a login. It is kept in memory and renewed once when Etlab rejects it. */
     private suspend fun <T> withSession(username: String, password: String, block: (String) -> T): T =
         withContext(Dispatchers.IO) {
-            session?.takeIf { it.username == username && it.password == password }?.let { known ->
+            session?.takeIf { it.collegeId == college.id && it.username == username && it.password == password }?.let { known ->
                 try {
                     return@withContext block(known.token)
                 } catch (e: RefusedException) {
@@ -101,7 +102,7 @@ class StudentsApi(
                 }
             }
             val token = login(username, password)
-            session = Session(username, password, token)
+            session = Session(college.id, username, password, token)
             try {
                 block(token)
             } catch (e: RefusedException) {
@@ -113,7 +114,7 @@ class StudentsApi(
         val payload = JSONObject()
             .put("username", username)
             .put("password", password)
-            .put("institute_id", ETLAB_INSTITUTE_ID)
+            .put("institute_id", college.id)
         val request = request("login").post(payload.toString().toRequestBody(jsonMediaType)).build()
         client.newCall(request).execute().use { response ->
             val json = runCatching { JSONObject(response.body.string()) }.getOrNull()
@@ -151,7 +152,7 @@ class StudentsApi(
             .url(url.build())
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Accept", "application/json")
-            .header("X-Institute-ID", ETLAB_INSTITUTE_ID)
+            .header("X-Institute-ID", college.id)
     }
 
     private inline fun <T> parse(endpoint: String, block: () -> T): T =

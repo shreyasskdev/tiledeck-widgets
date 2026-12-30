@@ -13,8 +13,9 @@ interface EtlabSource {
 /** Shared, so that open connections to Etlab are reused between refreshes. */
 private val etlabClient by lazy { OkHttpClient() }
 
-/** Etlab's classic API, with its newer one as a backup. */
-fun etlabSource(): EtlabSource = FallbackSource(EtlabRepository(etlabClient), StudentsApi(etlabClient))
+/** The classic API of the [college]'s Etlab, with the newer one as a backup. */
+fun etlabSource(college: College): EtlabSource =
+    FallbackSource(EtlabRepository(college, etlabClient), StudentsApi(college, etlabClient))
 
 /**
  * Asks [primary] first and [backup] only when [primary] is unreachable or answers with something

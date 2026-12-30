@@ -47,6 +47,7 @@ class StudentsApiTest {
     )
 
     private val api = StudentsApi(
+        LBSCEK,
         OkHttpClient.Builder().addInterceptor { chain ->
             requests += chain.request() to Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
             val (code, body) = answers.getValue(chain.request().url.pathSegments.last())

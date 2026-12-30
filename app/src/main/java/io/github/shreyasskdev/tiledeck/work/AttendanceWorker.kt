@@ -20,16 +20,15 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         val prefs = AttendancePrefs(applicationContext)
-        val username = prefs.getUsername() ?: return Result.failure()
-        val password = prefs.getPassword() ?: return Result.failure()
+        val account = prefs.getAccount() ?: return Result.failure()
         // The password was probably changed. More wrong tries could lock the student out of Etlab,
         // so wait until they sign in again.
         if (prefs.getRejectedLogins() >= MAX_REJECTED_LOGINS) return Result.failure()
 
         return try {
-            val repo = etlabSource()
-            val fetchResult = repo.fetchAttendance(username, password)
-            if (prefs.saveRefresh(username, fetchResult)) refreshAttendanceWidgets(applicationContext)
+            val repo = etlabSource(account.college)
+            val fetchResult = repo.fetchAttendance(account.username, account.password)
+            if (prefs.saveRefresh(account, fetchResult)) refreshAttendanceWidgets(applicationContext)
             Result.success()
         } catch (e: CancellationException) {
             throw e

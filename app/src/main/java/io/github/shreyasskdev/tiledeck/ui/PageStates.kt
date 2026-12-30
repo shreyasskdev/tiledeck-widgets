@@ -75,8 +75,7 @@ internal class CalendarState(private val prefs: AttendancePrefs, private val sco
 
     suspend fun load(force: Boolean = false) {
         val target = month
-        val username = prefs.getUsername() ?: return
-        val password = prefs.getPassword() ?: return
+        val account = prefs.getAccount() ?: return
         if (months[target] == null) {
             prefs.getCache(MonthAttendance.cacheKey(target.year, target.monthValue))
                 ?.let { runCatching { MonthAttendance.fromJson(it) }.getOrNull() }
@@ -88,8 +87,9 @@ internal class CalendarState(private val prefs: AttendancePrefs, private val sco
         loadingMonth = target
         failure = null
         try {
-            val fetched = etlabSource().fetchMonth(username, password, target.year, target.monthValue)
-            if (prefs.getUsername() != username) return
+            val fetched = etlabSource(account.college)
+                .fetchMonth(account.username, account.password, target.year, target.monthValue)
+            if (!account.isSameStudentAs(prefs.getAccount())) return
             months[target] = fetched
             prefs.saveCache(MonthAttendance.cacheKey(target.year, target.monthValue), fetched.toJson())
         } catch (e: CancellationException) {
@@ -123,8 +123,7 @@ internal class CourseworkState(private val prefs: AttendancePrefs, private val s
     }
 
     suspend fun load(force: Boolean = false) {
-        val username = prefs.getUsername() ?: return
-        val password = prefs.getPassword() ?: return
+        val account = prefs.getAccount() ?: return
         if (data == null) {
             data = prefs.getCache(Coursework.CACHE_KEY)?.let { runCatching { Coursework.fromJson(it) }.getOrNull() }
         }
@@ -134,8 +133,8 @@ internal class CourseworkState(private val prefs: AttendancePrefs, private val s
         loading = true
         error = null
         try {
-            val fetched = etlabSource().fetchCoursework(username, password)
-            if (prefs.getUsername() != username) return
+            val fetched = etlabSource(account.college).fetchCoursework(account.username, account.password)
+            if (!account.isSameStudentAs(prefs.getAccount())) return
             data = fetched
             prefs.saveCache(Coursework.CACHE_KEY, fetched.toJson())
         } catch (e: CancellationException) {

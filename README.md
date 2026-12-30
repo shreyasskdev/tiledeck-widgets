@@ -1,7 +1,7 @@
 # TileDeck Widgets
 
 An unofficial Android app that logs into your college's Etlab portal
-(e.g. `lbscek.etlab.app`) and shows your attendance in home-screen widgets,
+(74 colleges are listed, such as `lbscek.etlab.app`) and shows your attendance in home-screen widgets,
 refreshed automatically in the background. The app itself also has a calendar,
 assignments and marks.
 
@@ -40,6 +40,14 @@ Each widget shows one slice of your data at a glance. Currently shipped:
 - **Total percentage**: the overall number on its own
 - **Timetable**: today's classes, with present and absent marks
 
+## Colleges
+The list is in `data/College.kt` and comes from Etlab's own student site. To add
+one, copy its id from `api2.students.etlab.app/api/v1/institutes` and check
+whether its address ends in `etlab.in` or `etlab.app`.
+
+Etlab doesn't say when classes start. The timetable widget knows LBSCEK's times;
+for other colleges it shows period numbers instead.
+
 ## Todo
 Planned tile types (implementation would follow the same pattern: a Glance
 widget + a matching data source in the repository layer):
@@ -53,8 +61,8 @@ widget + a matching data source in the repository layer):
 2. Let Gradle sync — it needs internet access to `google()` and
    `mavenCentral()` the first time, to pull dependencies.
 3. Run the app on a device/emulator (min SDK 26).
-4. Enter your Etlab username/password and your current semester, then tap
-   **Save & fetch**.
+4. Choose your college, enter your Etlab username and password, then tap
+   **Save & fetch attendance**.
 5. Long-press your home screen → Widgets → **TileDeck** → drag the
    Attendance widget on.
 

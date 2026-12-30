@@ -98,6 +98,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import io.github.shreyasskdev.tiledeck.R
+import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.Developer
 import io.github.shreyasskdev.tiledeck.data.DevelopersRepository
 import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
@@ -126,6 +127,8 @@ fun AboutScreen(onBack: () -> Unit) {
     val palette = expressiveBadgePalette()
     val uriHandler = LocalUriHandler.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val context = LocalContext.current
+    val college = remember { AttendancePrefs(context).getAccount()?.college }
 
     var devState by remember { mutableStateOf<DevState>(DevState.Loading) }
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -243,7 +246,7 @@ fun AboutScreen(onBack: () -> Unit) {
                             GroupedRow(
                                 position = GroupPosition.Top,
                                 title = "Endpoint",
-                                subtitle = "lbscek.etlab.app",
+                                subtitle = college?.host ?: "Your college's Etlab",
                                 badgeColor = palette[1].first,
                                 badgeContent = {
                                     Text("E", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette[1].second)
@@ -632,8 +635,8 @@ private fun PrivacyCard() {
                 text = "This app fetches your current semester's attendance automatically, " +
                         "and your calendar, assignments and marks when you open them. " +
                         "Credentials are encrypted at rest on your device and are only ever " +
-                        "transmitted to Etlab (lbscek.etlab.app, or api2.students.etlab.app as " +
-                        "a backup), never to any third party or " +
+                        "transmitted to Etlab (your college's own address, or " +
+                        "api2.students.etlab.app as a backup), never to any third party or " +
                         "analytics service.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
