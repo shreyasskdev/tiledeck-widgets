@@ -378,7 +378,7 @@ const DESIGNS = {
       text(w, isLow(lowest) ? "Needs classes" : "Lowest subject", 13, textTone(lowest), "semibold")
       w.addSpacer()
       text(w, lowest.name, 16, INK, "semibold").lineLimit = 2
-      text(w, `${Math.floor(lowest.percent)}%`, 40, INK, "light")
+      text(w, `${Math.round(lowest.percent)}%`, 40, INK, "light")
       text(w, longAdvice(lowest), 12, DIM)
     },
   },
@@ -392,7 +392,7 @@ const DESIGNS = {
         for (const s of list.slice(i, i + 3)) {
           const item = row(line, 6)
           item.size = new Size(cell, height)
-          text(ring(item, s.percent, tone(s), size, size / 8), Math.floor(s.percent), size > 32 ? 13 : 11, INK, "semibold")
+          text(ring(item, s.percent, tone(s), size, size / 8), Math.round(s.percent), size > 32 ? 13 : 11, INK, "semibold")
           const words = column(item, 1)
           text(words, shortName(s.name, s.code), name, INK, "semibold")
           text(words, advice(s), 11, DIM)
@@ -410,7 +410,7 @@ const DESIGNS = {
         text(line, s.name, size, INK, "medium")
         line.addSpacer()
         text(line, advice(s), 11, DIM)
-        text(line, `${Math.floor(s.percent)}%`, size, textTone(s), "semibold")
+        text(line, `${Math.round(s.percent)}%`, size, textTone(s), "semibold")
       }
       w.addSpacer()
     },
@@ -445,7 +445,7 @@ const DESIGNS = {
         text(line, s.name, size, INK, "medium")
         line.addSpacer()
         if (compact) text(line, advice(s), 11, DIM)
-        text(line, `${Math.floor(s.percent)}%`, size, INK, "semibold")
+        text(line, `${Math.round(s.percent)}%`, size, INK, "semibold")
         w.addSpacer(list.length > 8 ? 2 : 4)
         const below = row(w)
         if (compact) {
