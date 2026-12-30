@@ -23,6 +23,8 @@
 
 93% in Computer Networks means you can skip 10. 66% in Microcontrollers means you should attend the next 14. TileDeck works this out for every subject, using cutoffs you choose. Duty leave counts as attended, and you can switch that off.
 
+You can also give subjects your own short names, in the app and in the widgets.
+
 <br>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/panel-calendar-dark.webp"><img alt="When did I miss that? A recording taps 16 December in the calendar and opens the list of that day’s periods, with present and absent marks and topics." src="docs/readme/panel-calendar-light.webp" width="100%"></picture>
