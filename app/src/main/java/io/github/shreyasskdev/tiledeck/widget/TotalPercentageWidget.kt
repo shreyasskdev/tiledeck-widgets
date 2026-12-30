@@ -165,7 +165,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(4.dp))
 
                     Text(
-                        text = "${percent.toInt()}%",
+                        text = "${percent.whole()}%",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
                             fontSize = 36.sp,

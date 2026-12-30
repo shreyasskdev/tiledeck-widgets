@@ -228,7 +228,7 @@ private fun Frame.SubjectList(data: WidgetData) {
                     Spacer(GlanceModifier.defaultWeight())
                     Label(subject.advice, 11f, Dim, maxWidth = 66f)
                     Box(GlanceModifier.width(44.u), contentAlignment = Alignment.CenterEnd) {
-                        Label("${subject.percent.toInt()}%", size, subject.tone.textColor, 650)
+                        Label("${subject.percent.whole()}%", size, subject.tone.textColor, 650)
                     }
                 }
             }
@@ -261,7 +261,7 @@ private fun Frame.SubjectBars(data: WidgetData) {
                         Spacer(GlanceModifier.defaultWeight())
                         if (compact) Label(subject.advice, 11f, Dim, maxWidth = 62f)
                         Box(GlanceModifier.width(44.u), contentAlignment = Alignment.CenterEnd) {
-                            Label("${subject.percent.toInt()}%", 13.5f, Ink, 650)
+                            Label("${subject.percent.whole()}%", 13.5f, Ink, 650)
                         }
                     }
                     Gap(if (compact) 3f else 5f)
@@ -289,7 +289,7 @@ private fun Frame.MostUrgent(data: WidgetData) {
         Spacer(GlanceModifier.defaultWeight())
         Label(subject.name, 16f, Ink, 650, maxWidth = inner, lines = 2)
         Gap(5f)
-        Label("${subject.percent.toInt()}%", 40f, Ink, 300)
+        Label("${subject.percent.whole()}%", 40f, Ink, 300)
         Gap(7f)
         Label(subject.longAdvice, 12f, Dim, maxWidth = inner)
     }
@@ -514,7 +514,7 @@ private fun ColumnScope.ListItem(index: Int, content: @Composable () -> Unit) {
 
 @Composable
 private fun Frame.SubjectRing(subject: SubjectRow, size: Float) = Ring(size, size * 0.12f, subject.percent, subject.tone.color) {
-    Label("${subject.percent.toInt()}", size * 0.3f, Ink, 650)
+    Label("${subject.percent.whole()}", size * 0.3f, Ink, 650)
 }
 
 @Composable
