@@ -3,6 +3,7 @@ package io.github.shreyasskdev.tiledeck.data
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,18 @@ object UpdateChecker {
     /** When GitHub last answered, or null if it never did. */
     fun lastCheckedAt(context: Context): Long? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_LAST_CHECK, 0L).takeIf { it > 0 }
+
+    @Volatile
+    private var postponedAt: Long? = null
+
+    /** The student chose "Later". Not saved, so a fresh start reminds them again. */
+    fun postpone() {
+        postponedAt = SystemClock.elapsedRealtime()
+    }
+
+    /** False for an hour after "Later", so switching between apps doesn't bring the dialog straight back. */
+    fun shouldRemind(): Boolean =
+        postponedAt?.let { SystemClock.elapsedRealtime() - it >= MIN_INTERVAL_MS } ?: true
 
     /**
      * Public entry point. GitHub allows 60 requests an hour from one address, which a whole campus

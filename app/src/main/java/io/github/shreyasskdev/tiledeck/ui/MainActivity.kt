@@ -76,6 +76,9 @@ import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.glance.appwidget.updateAll
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import io.github.shreyasskdev.tiledeck.AppScope
@@ -318,12 +321,18 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
         }
     }
 
-    LaunchedEffect(Unit) {
-        val checked = UpdateChecker.check(context.applicationContext)
-        updateStatus = checked
-        lastCheckedAt = UpdateChecker.lastCheckedAt(context.applicationContext)
-        if (checked is UpdateStatus.Available) {
-            showUpdateDialog = true
+    // Every time the app is opened, also when it was still running in the background.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (showUpdateDialog) return@repeatOnLifecycle   // back from the install permission or the installer
+            val checked = UpdateChecker.check(context.applicationContext)
+            // Being offline now doesn't undo an update that was already found.
+            if (checked !is UpdateStatus.Error || updateStatus !is UpdateStatus.Available) updateStatus = checked
+            lastCheckedAt = UpdateChecker.lastCheckedAt(context.applicationContext)
+            if (checked is UpdateStatus.Available && UpdateChecker.shouldRemind()) {
+                showUpdateDialog = true
+            }
         }
     }
 
@@ -400,7 +409,12 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
         val available = updateStatus as? UpdateStatus.Available
         if (available != null) {
             AlertDialog(
-                onDismissRequest = { if (!downloading) showUpdateDialog = false },
+                onDismissRequest = {
+                    if (!downloading) {
+                        showUpdateDialog = false
+                        UpdateChecker.postpone()
+                    }
+                },
                 title = { Text("Update available") },
                 text = {
                     Column {
@@ -548,7 +562,10 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                 dismissButton = {
                     TextButton(
                         enabled = !downloading,
-                        onClick = { showUpdateDialog = false },
+                        onClick = {
+                            showUpdateDialog = false
+                            UpdateChecker.postpone()
+                        },
                     ) { Text("Later") }
                 },
             )
