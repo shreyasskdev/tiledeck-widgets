@@ -68,12 +68,13 @@ private val TIMETABLE_BOUNDARIES = listOf(
     LocalTime.of(0, 0, 5), // new day -> header + weekday/weekend switch
 )
 
-/** Bumps the state key and redraws only the timetable widgets. */
-suspend fun refreshTimetableWidgets(context: Context) {
+/** Bumps the state key and redraws only the timetable widgets. Returns how many there are. */
+suspend fun refreshTimetableWidgets(context: Context): Int {
     val appContext = context.applicationContext
     val now = System.currentTimeMillis()
     val manager = GlanceAppWidgetManager(appContext)
-    manager.getGlanceIds(TimetableWidget::class.java).forEach { id ->
+    val ids = manager.getGlanceIds(TimetableWidget::class.java)
+    ids.forEach { id ->
         runCatching {
             updateAppWidgetState(appContext, PreferencesGlanceStateDefinition, id) { prefs: Preferences ->
                 prefs.toMutablePreferences().apply { this[TIMETABLE_WIDGET_UPDATE_KEY] = now }
@@ -81,6 +82,7 @@ suspend fun refreshTimetableWidgets(context: Context) {
             TimetableWidget().update(appContext, id)
         }
     }
+    return ids.size + refreshStyledWidgets(appContext, timetableOnly = true)
 }
 
 class TimetableTickWorker(
@@ -88,8 +90,7 @@ class TimetableTickWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        refreshTimetableWidgets(applicationContext)
-        scheduleNextTimetableTick(applicationContext)
+        if (refreshTimetableWidgets(applicationContext) > 0) scheduleNextTimetableTick(applicationContext)
         return Result.success()
     }
 }

@@ -66,5 +66,139 @@
                 android:resource="@xml/timetable_widget_info" />
         </receiver>
 
+        <!-- iOS-style widgets, see WidgetDesign.kt -->
+        <receiver
+            android:name=".widget.RingsAdviceReceiver"
+            android:exported="false"
+            android:label="@string/widget_rings_advice">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_rings_advice" />
+        </receiver>
+        <receiver
+            android:name=".widget.RingsReceiver"
+            android:exported="false"
+            android:label="@string/widget_rings">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_rings" />
+        </receiver>
+        <receiver
+            android:name=".widget.SubjectListReceiver"
+            android:exported="false"
+            android:label="@string/widget_subject_list">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_subject_list" />
+        </receiver>
+        <receiver
+            android:name=".widget.SubjectBarsReceiver"
+            android:exported="false"
+            android:label="@string/widget_subject_bars">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_subject_bars" />
+        </receiver>
+        <receiver
+            android:name=".widget.MostUrgentReceiver"
+            android:exported="false"
+            android:label="@string/widget_most_urgent">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_most_urgent" />
+        </receiver>
+        <receiver
+            android:name=".widget.UpNextReceiver"
+            android:exported="false"
+            android:label="@string/widget_up_next">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_up_next" />
+        </receiver>
+        <receiver
+            android:name=".widget.DayCalendarReceiver"
+            android:exported="false"
+            android:label="@string/widget_day_calendar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_day_calendar" />
+        </receiver>
+        <receiver
+            android:name=".widget.DayGridReceiver"
+            android:exported="false"
+            android:label="@string/widget_day_grid">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_day_grid" />
+        </receiver>
+        <receiver
+            android:name=".widget.FullDayReceiver"
+            android:exported="false"
+            android:label="@string/widget_full_day">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_full_day" />
+        </receiver>
+        <receiver
+            android:name=".widget.TotalRingReceiver"
+            android:exported="false"
+            android:label="@string/widget_total_ring">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_total_ring" />
+        </receiver>
+        <receiver
+            android:name=".widget.TotalColorReceiver"
+            android:exported="false"
+            android:label="@string/widget_total_color">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_total_color" />
+        </receiver>
+        <receiver
+            android:name=".widget.TotalBarReceiver"
+            android:exported="false"
+            android:label="@string/widget_total_bar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_total_bar" />
+        </receiver>
+
     </application>
 </manifest>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="styled_card">#1C1C1E</color>
+    <color name="styled_cell">#2E2E31</color>
+    <color name="styled_now">#0A6FDB</color>
+    <color name="styled_good_top">#0F4A2D</color>
+    <color name="styled_good_bottom">#23754A</color>
+    <color name="styled_low_top">#5E1512</color>
+    <color name="styled_low_bottom">#93302A</color>
+</resources>
