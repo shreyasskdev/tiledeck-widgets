@@ -2,6 +2,9 @@
 
 package io.github.shreyasskdev.tiledeck.ui
 
+import io.github.shreyasskdev.tiledeck.ui.theme.hasWallpaperColors
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.FlowRow
@@ -108,6 +111,8 @@ internal fun SettingsTab(
     onCutoffsChange: (Cutoffs) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    wallpaperColors: Boolean,
+    onWallpaperColorsChange: (Boolean) -> Unit,
     onFontChange: (AppFont) -> Unit,
     refreshInterval: Long,
     onIntervalSelected: (Long) -> Unit,
@@ -139,12 +144,20 @@ internal fun SettingsTab(
 
         item {
             Section("Personal") {
-                TileColumn(count = 4) { index, position ->
+                TileColumn(count = if (hasWallpaperColors) 5 else 4) { index, position ->
                     when (index) {
                         0 -> NameCard(displayName, onDisplayNameChange, groupShape(position))
                         1 -> CutoffsCard(cutoffs, onCutoffsChange, groupShape(position))
                         2 -> FontCard(appFont, onFontChange, groupShape(position))
-                        else -> ThemeCard(themeMode, onThemeModeChange, groupShape(position))
+                        3 -> ThemeCard(themeMode, onThemeModeChange, groupShape(position))
+                        else -> GroupedRow(
+                            position = position,
+                            title = "Use wallpaper colors",
+                            subtitle = "Off makes the app black, white and gray",
+                            leading = { Icon(Icons.Outlined.Palette, null) },
+                            onClick = { onWallpaperColorsChange(!wallpaperColors) },
+                            trailing = { Switch(checked = wallpaperColors, onCheckedChange = onWallpaperColorsChange) },
+                        )
                     }
                 }
             }
