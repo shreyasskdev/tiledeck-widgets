@@ -50,6 +50,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.foundation.layout.FlowRow
 
 @Composable
 internal fun CalendarTab(state: CalendarState) {
@@ -79,9 +80,9 @@ internal fun CalendarTab(state: CalendarState) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlexText(
                         text = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)),
-                        weight = 750,
+                        weight = 700,
                         style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).padding(start = 6.dp),
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
                     CircleIconButton(
                         onClick = { state.show(month.minusMonths(1)) },
@@ -107,9 +108,9 @@ internal fun CalendarTab(state: CalendarState) {
         if (data != null) {
             item {
                 StatsRow(
-                    StatTone.Neutral.stat(data.recorded - data.missed, "Attended"),
-                    (if (data.missed > 0) StatTone.Bad else StatTone.Quiet).stat(data.missed, "Missed"),
-                    (if (data.fullDaysMissed > 0) StatTone.Bad else StatTone.Quiet).stat(data.fullDaysMissed, "Days lost"),
+                    Stat(data.recorded - data.missed, "Attended"),
+                    Stat(data.missed, "Missed", bad = data.missed > 0),
+                    Stat(data.fullDaysMissed, "Days lost", bad = data.fullDaysMissed > 0),
                 )
             }
         }
@@ -162,7 +163,7 @@ private fun DayCell(date: LocalDate, record: DayRecord?, isToday: Boolean, onOpe
     val holiday = record?.holiday == true && periods.isEmpty()
     val container = when {
         missedAll -> scheme.errorContainer
-        holiday -> scheme.tertiaryContainer.copy(alpha = 0.75f)
+        holiday -> scheme.tertiaryContainer
         periods.isNotEmpty() -> scheme.surfaceContainerHighest
         else -> Color.Transparent
     }
@@ -177,7 +178,7 @@ private fun DayCell(date: LocalDate, record: DayRecord?, isToday: Boolean, onOpe
         periods.isEmpty() -> ", nothing recorded"
         else -> ", missed ${record?.missed ?: 0} of ${countPeriods(periods.size)}"
     }
-    val shape = RoundedCornerShape(14.dp)
+    val shape = ControlShape
 
     Column(
         modifier = Modifier
@@ -193,7 +194,7 @@ private fun DayCell(date: LocalDate, record: DayRecord?, isToday: Boolean, onOpe
     ) {
         FlexText(
             text = date.dayOfMonth.toString(),
-            weight = if (isToday) 850 else 650,
+            weight = if (isToday) 700 else 500,
             style = MaterialTheme.typography.titleSmall,
             color = content,
             modifier = Modifier.clearAndSetSemantics {},
@@ -224,24 +225,29 @@ private fun PeriodDot(present: Boolean, sizeDp: Int) {
 
 @Composable
 private fun Legend() {
-    val style = MaterialTheme.typography.bodySmall
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier = Modifier.padding(start = 6.dp, top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PeriodDot(true, 8)
-        Text("Attended", style = style, color = color, modifier = Modifier.padding(end = 10.dp))
-        PeriodDot(false, 8)
-        Text("Missed", style = style, color = color, modifier = Modifier.padding(end = 10.dp))
-        Box(
-            Modifier
-                .size(12.dp)
-                .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp)),
-        )
-        Text("Holiday", style = style, color = color)
+        LegendItem("Attended") { PeriodDot(true, 8) }
+        LegendItem("Missed") { PeriodDot(false, 8) }
+        LegendItem("Holiday") {
+            Box(
+                Modifier
+                    .size(12.dp)
+                    .background(MaterialTheme.colorScheme.tertiaryContainer, RoundedCornerShape(4.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(text: String, mark: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        mark()
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -277,16 +283,16 @@ private fun DaySheet(date: LocalDate, record: DayRecord?, onDismiss: () -> Unit)
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(horizontal = PagePadding, vertical = 4.dp)) {
             FlexText(
                 text = date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)),
-                weight = 850,
+                weight = 700,
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = PagePadding, end = PagePadding, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(TileGap),
         ) {
             itemsIndexed(groups) { index, group ->
@@ -297,15 +303,7 @@ private fun DaySheet(date: LocalDate, record: DayRecord?, onDismiss: () -> Unit)
                     position = groupPosition(index, groups.size),
                     title = titleCase(name),
                     subtitle = (listOf(code).filter { it.isNotEmpty() } + period.topics.map { "• $it" }).joinToString("\n").ifEmpty { null },
-                    badgeColor = MaterialTheme.colorScheme.secondaryContainer,
-                    badgeContent = {
-                        FlexText(
-                            text = hours,
-                            weight = 800,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    },
+                    leading = { FlexText(text = hours, weight = 700, style = MaterialTheme.typography.titleMedium) },
                     trailing = {
                         if (period.present) Chip("Present", ChipTone.Good) else Chip("Absent", ChipTone.Bad)
                     },

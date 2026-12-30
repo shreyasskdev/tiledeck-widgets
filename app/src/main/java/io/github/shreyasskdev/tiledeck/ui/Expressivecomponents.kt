@@ -35,18 +35,34 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Tile system (Android 16/17 Settings style)
+//  Cards
 //
-//  • A tile on its own, or at the outside edge of a group  -> CornerLarge
-//  • A tile edge that touches another tile                  -> CornerSmall
-//  • Touching tiles sit 2dp apart so they read as one group.
+//  • A card on its own, or the outside edge of a group -> CornerLarge
+//  • Rows in a group touch, with a hairline of the page showing between them.
 // ─────────────────────────────────────────────────────────────────────────────
 
-internal val CornerLarge = 28.dp
-internal val CornerSmall = 6.dp
-internal val TileGap = 2.dp
+internal val CornerLarge = 12.dp
+internal val CornerSmall = 0.dp
+internal val TileGap = 1.dp
+
+/** Space between a page's content and the sides of the screen. */
+internal val PagePadding = 16.dp
+
+/** Buttons and text fields. */
+internal val ControlShape = RoundedCornerShape(8.dp)
 
 /** Shape for a standalone tile. */
 internal val AppCardShape = RoundedCornerShape(CornerLarge)
@@ -110,7 +126,7 @@ internal fun Section(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (label != null) GroupLabel(label)
         content()
     }
@@ -118,9 +134,9 @@ internal fun Section(
 
 /** Keeps short labels in tight places from growing so much with large text that they break. */
 @Composable
-internal fun LimitTextScale(content: @Composable () -> Unit) {
+internal fun LimitTextScale(max: Float = MAX_TIGHT_SCALE, content: @Composable () -> Unit) {
     val density = LocalDensity.current
-    val limited = if (density.fontScale > MAX_TIGHT_SCALE) Density(density.density, MAX_TIGHT_SCALE) else density
+    val limited = if (density.fontScale > max) Density(density.density, max) else density
     CompositionLocalProvider(LocalDensity provides limited, content = content)
 }
 
@@ -167,7 +183,7 @@ internal fun CircleIconButton(
         color = containerColor,
         contentColor = contentColor,
         modifier = modifier
-            .size(42.dp)
+            .size(44.dp)
             .semantics {
                 contentDescription?.let { this.contentDescription = it }
             },
@@ -182,39 +198,12 @@ internal fun CircleIconButton(
     }
 }
 
-@Composable
-internal fun expressiveBadgePalette(): List<Pair<Color, Color>> {
-    val scheme = MaterialTheme.colorScheme
-    return listOf(
-        scheme.primaryContainer to scheme.onPrimaryContainer,
-        scheme.tertiaryContainer to scheme.onTertiaryContainer,
-        scheme.secondaryContainer to scheme.onSecondaryContainer,
-        scheme.errorContainer to scheme.onErrorContainer,
-    )
-}
-
-@Composable
-internal fun IconBadge(
-    containerColor: Color,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    Surface(
-        shape = CircleShape,
-        color = containerColor,
-        modifier = modifier.size(44.dp),
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
-    }
-}
-
-/** One tile row: badge, title/subtitle, optional trailing. Shape follows [position]. */
+/** One row: an icon or short text, title/subtitle, optional trailing. Shape follows [position]. */
 @Composable
 internal fun GroupedRow(
     position: GroupPosition,
     title: String,
-    badgeColor: Color,
-    badgeContent: @Composable () -> Unit,
+    leading: @Composable () -> Unit,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
     rowContentDescription: String? = null,
@@ -227,14 +216,12 @@ internal fun GroupedRow(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBadge(containerColor = badgeColor) { badgeContent() }
+            Box(Modifier.widthIn(min = 24.dp), contentAlignment = Alignment.Center) { leading() }
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 FlexText(
                     text = title,
-                    weight = 700,
-                    rond = 100f,
-                    grad = 20f,
+                    weight = 600,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -284,12 +271,55 @@ internal fun GroupedList(
 @Composable
 internal fun GroupLabel(text: String, modifier: Modifier = Modifier) {
     FlexText(
-        text = text.uppercase(),
-        weight = 800,
-        rond = 100f,
-        grad = 40f,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 8.dp).semantics { heading() },
+        text = text,
+        weight = 700,
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.semantics { heading() },
     )
+}
+/** The page name in large type, with an optional back button before it and buttons after it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+            .padding(horizontal = PagePadding, vertical = 12.dp)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (onBack != null) {
+            CircleIconButton(onClick = onBack, icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+        }
+        LimitTextScale {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+        }
+        actions()
+    }
+}
+
+/** A flat tile that opens something, for a pair of shortcuts side by side. */
+@Composable
+internal fun ActionTile(icon: ImageVector, title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(onClick = onClick, shape = AppCardShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier) {
+        Row(
+            modifier = Modifier.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            LimitTextScale { FlexText(text = title, weight = 600, style = MaterialTheme.typography.titleMedium) }
+        }
+    }
 }

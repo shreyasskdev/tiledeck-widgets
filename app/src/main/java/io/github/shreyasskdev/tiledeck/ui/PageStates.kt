@@ -27,7 +27,7 @@ private const val FRESH_MS = 30 * 60_000L
 @Composable
 internal fun tabPadding(): PaddingValues {
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 108.dp + navigationBar)
+    return PaddingValues(start = PagePadding, top = 4.dp, end = PagePadding, bottom = 108.dp + navigationBar)
 }
 
 internal fun friendlyError(e: Exception): String = when (e) {

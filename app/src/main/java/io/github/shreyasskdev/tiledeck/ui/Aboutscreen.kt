@@ -16,7 +16,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -40,12 +39,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialShapes
@@ -54,7 +51,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -69,13 +65,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -114,6 +105,9 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Lock
 
 private sealed interface DevState {
     data object Loading : DevState
@@ -124,9 +118,7 @@ private sealed interface DevState {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-    val palette = expressiveBadgePalette()
     val uriHandler = LocalUriHandler.current
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val context = LocalContext.current
     val college = remember { AttendancePrefs(context).getAccount()?.college }
 
@@ -145,81 +137,16 @@ fun AboutScreen(onBack: () -> Unit) {
     }
 
     Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            val collapsedFraction = scrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-            val titleWeight = lerp(850, 500, collapsedFraction)
-            val titleFontSize = lerp(24.5f, 18f, collapsedFraction).sp
-            val titleLineHeight = lerp(28.5f, 21f, collapsedFraction).sp
-            val titleWdth = lerp(128f, 110f, collapsedFraction)
-            val titleOpsz = lerp(24.5f, 18f, collapsedFraction)
-
-            val subtitleFontSize = lerp(11f, 10f, collapsedFraction).sp
-            val subtitleLineHeight = lerp(14f, 12f, collapsedFraction).sp
-            val subtitleWeight = lerp(500, 450, collapsedFraction)
-            val subtitleWdth = lerp(115f, 105f, collapsedFraction)
-            val spacerHeight = lerp(1f, 0f, collapsedFraction).dp
-
-            LargeTopAppBar(
-                title = {
-                    Column {
-                        StaticFlexText(
-                            text = "About & privacy",
-                            weight = titleWeight,
-                            grad = 50f,
-                            wdth = titleWdth,
-                            opsz = titleOpsz,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = titleFontSize,
-                                lineHeight = titleLineHeight,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(spacerHeight))
-                        StaticFlexText(
-                            text = "Tiledeck Widgets",
-                            weight = subtitleWeight,
-                            grad = 20f,
-                            wdth = subtitleWdth,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = subtitleFontSize,
-                                lineHeight = subtitleLineHeight,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    Box(modifier = Modifier.padding(start = 12.dp, end = 8.dp)) {
-                        CircleIconButton(
-                            onClick = onBack,
-                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back to settings",
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-                scrollBehavior = scrollBehavior,
-            )
-        },
+        topBar = { ScreenHeader("About & privacy", onBack = onBack) },
     ) { innerPadding ->
         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 12.dp + navBarBottom),
+            contentPadding = PaddingValues(start = PagePadding, top = 4.dp, end = PagePadding, bottom = 12.dp + navBarBottom),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { AboutHero() }
@@ -247,10 +174,7 @@ fun AboutScreen(onBack: () -> Unit) {
                                 position = GroupPosition.Top,
                                 title = "Endpoint",
                                 subtitle = college?.host ?: "Your college's Etlab",
-                                badgeColor = palette[1].first,
-                                badgeContent = {
-                                    Text("E", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette[1].second)
-                                },
+                                leading = { Icon(Icons.Outlined.Cloud, null) },
                             )
                         },
                         {
@@ -258,8 +182,7 @@ fun AboutScreen(onBack: () -> Unit) {
                                 position = GroupPosition.Middle,
                                 title = "Data policy",
                                 subtitle = "On-device, encrypted only",
-                                badgeColor = palette[2].first,
-                                badgeContent = { LockDotIcon(tint = palette[2].second) },
+                                leading = { Icon(Icons.Outlined.Lock, null) },
                             )
                         },
                         {
@@ -267,10 +190,7 @@ fun AboutScreen(onBack: () -> Unit) {
                                 position = GroupPosition.Bottom,
                                 title = "Ideas from Retlab",
                                 subtitle = "Open-source Etlab client by dcdunkan, GPL-3.0",
-                                badgeColor = palette[0].first,
-                                badgeContent = {
-                                    Text("R", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = palette[0].second)
-                                },
+                                leading = { Icon(Icons.Outlined.Lightbulb, null) },
                                 onClick = { uriHandler.openUri("https://github.com/dcdunkan/retlab") },
                             )
                         },
@@ -341,7 +261,7 @@ private fun AboutHero() {
             ) {}
 
             // The real app icon: the launcher's monochrome layer (the one Android uses for
-            // themed icons), tinted with the system / dynamic color.
+            // themed icons), in the app's own colors.
             Icon(
                 painter = painterResource(R.mipmap.ic_launcher_monochrome),
                 contentDescription = "Tiledeck logo",
@@ -357,13 +277,13 @@ private fun AboutHero() {
         // the letter before it, so the motion travels left to right like a wave.
         AnimatedFlexText(
             text = "Tiledeck Widgets",
-            targetWeight = 900,
+            targetWeight = 700,
             initialWeight = 100,
-            targetRond = 100f,
-            initialRond = 0f,
+            targetRond = 0f,
+            initialRond = 100f,
             targetGrad = 100f,
             initialGrad = -100f,
-            targetWdth = 112f,
+            targetWdth = 100f,
             initialWdth = 45f,
             targetSlnt = 0f,
             initialSlnt = -10f,
@@ -381,15 +301,13 @@ private fun AboutHero() {
 
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.tertiaryContainer,
+            color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
             StaticFlexText(
                 text = "Version $versionName",
-                weight = 750,
-                grad = 40f,
-                wdth = 110f,
+                weight = 600,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
@@ -399,7 +317,6 @@ private fun AboutHero() {
         StaticFlexText(
             text = "Your widgets, always one glance away.",
             weight = 550,
-            wdth = 105f,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -413,8 +330,8 @@ private fun AboutHero() {
 @Composable
 private fun DevelopersCard(state: DevState, onClick: () -> Unit) {
     val shape = AppCardShape
-    val container = MaterialTheme.colorScheme.secondaryContainer
-    val onContainer = MaterialTheme.colorScheme.onSecondaryContainer
+    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    val onContainer = MaterialTheme.colorScheme.onSurface
 
     Surface(
         onClick = onClick,
@@ -439,9 +356,7 @@ private fun DevelopersCard(state: DevState, onClick: () -> Unit) {
             Column(modifier = Modifier.weight(1f)) {
                 StaticFlexText(
                     text = "Developers",
-                    weight = 850,
-                    grad = 50f,
-                    wdth = 110f,
+                    weight = 700,
                     style = MaterialTheme.typography.titleLarge,
                     color = onContainer,
                 )
@@ -462,8 +377,6 @@ private fun DevelopersCard(state: DevState, onClick: () -> Unit) {
                         StaticFlexText(
                             text = label,
                             weight = 650,
-                            grad = 40f,
-                            wdth = 108f,
                             style = MaterialTheme.typography.bodyMedium,
                             color = onContainer.copy(alpha = 0.8f),
                         )
@@ -533,15 +446,12 @@ private fun DevelopersSheet(developers: List<Developer>, onDismiss: () -> Unit) 
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)) {
                 StaticFlexText(
                     text = "Developers",
-                    weight = 850,
-                    grad = 60f,
-                    wdth = 115f,
+                    weight = 700,
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 StaticFlexText(
                     text = "Tap a profile to open it on GitHub",
                     weight = 450,
-                    grad = 10f,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -581,9 +491,7 @@ private fun DeveloperRow(dev: Developer, position: GroupPosition, onClick: () ->
             Column(modifier = Modifier.weight(1f)) {
                 StaticFlexText(
                     text = dev.name,
-                    weight = 750,
-                    grad = 40f,
-                    wdth = 108f,
+                    weight = 600,
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -622,15 +530,7 @@ private fun PrivacyCard() {
             modifier = Modifier.padding(20.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentAlignment = Alignment.Center,
-            ) {
-                LockDotIcon(tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Icon(Icons.Outlined.Lock, contentDescription = null)
             Text(
                 text = "This app fetches your current semester's attendance automatically, " +
                         "and your calendar, assignments and marks when you open them. " +
@@ -643,27 +543,6 @@ private fun PrivacyCard() {
                 modifier = Modifier.weight(1f),
             )
         }
-    }
-}
-
-@Composable
-private fun LockDotIcon(tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(16.dp)) {
-        drawRoundRect(
-            color = tint,
-            topLeft = Offset(size.width * 0.2f, size.height * 0.45f),
-            size = Size(size.width * 0.6f, size.height * 0.45f),
-            cornerRadius = CornerRadius(3f, 3f),
-        )
-        drawArc(
-            color = tint,
-            startAngle = 180f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(size.width * 0.3f, size.height * 0.15f),
-            size = Size(size.width * 0.4f, size.height * 0.45f),
-            style = Stroke(width = 2.5f),
-        )
     }
 }
 
@@ -682,7 +561,7 @@ private fun appVersionName(context: Context): String = runCatching {
 // ═════════════════════════════════════════════════════════════════════════════
 //  Variable-font text animation (private to this file)
 //
-//  Each font axis gets its own animation. Inter only has the first and last:
+//  Each font axis gets its own animation. Geist only has the first:
 //    wght weight · wdth width · ROND roundness · slnt slant · opsz optical size
 //
 //  AnimatedFlexText  plays ONCE: every axis has its own spring/tween, start delay and
@@ -744,12 +623,6 @@ private fun autoOpsz(style: TextStyle): Float =
 
 private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
-private fun lerp(start: Float, stop: Float, fraction: Float): Float =
-    start + (stop - start) * fraction.coerceIn(0f, 1f)
-
-private fun lerp(start: Int, stop: Int, fraction: Float): Int =
-    (start + (stop - start) * fraction.coerceIn(0f, 1f)).roundToInt()
-
 /** Short text staggers per letter, long text per word. */
 private fun unitMap(text: String): Pair<IntArray, Int> {
     if (text.length <= 18) return IntArray(text.length) { it } to text.length.coerceAtLeast(1)
@@ -770,7 +643,7 @@ private fun StaticFlexText(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
     weight: Int = 400,
-    rond: Float = 100f,
+    rond: Float = 0f,
     grad: Float = 0f,
     wdth: Float = 100f,
     slnt: Float = 0f,

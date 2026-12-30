@@ -5,15 +5,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -60,13 +56,11 @@ internal fun CustomizationTab(
     saveState: SaveState,
     onSave: () -> Unit,
 ) {
-    val palette = expressiveBadgePalette()
     val subjects = result?.subjects.orEmpty()
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 108.dp + navBarBottom),
+        contentPadding = tabPadding(),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
@@ -77,8 +71,7 @@ internal fun CustomizationTab(
                             position = position,
                             title = "Use my custom names",
                             subtitle = "Show your own labels in the app and widgets",
-                            badgeColor = palette[0].first,
-                            badgeContent = { Icon(Icons.Outlined.Edit, null, tint = palette[0].second, modifier = Modifier.size(24.dp)) },
+                            leading = { Icon(Icons.Outlined.Edit, null) },
                             onClick = { onUseCustomNamesChange(!useCustomNames) },
                             trailing = {
                                 Switch(checked = useCustomNames, onCheckedChange = onUseCustomNamesChange)
@@ -89,8 +82,7 @@ internal fun CustomizationTab(
                             position = position,
                             title = "Shorthand auto-generator",
                             subtitle = "Fill empty names with short forms",
-                            badgeColor = palette[2].first,
-                            badgeContent = { Icon(Icons.Outlined.AutoFixHigh, null, tint = palette[2].second, modifier = Modifier.size(24.dp)) },
+                            leading = { Icon(Icons.Outlined.AutoFixHigh, null) },
                             onClick = if (useCustomNames) {
                                 { onUseShorthandChange(!useShorthand) }
                             } else null,
@@ -128,7 +120,7 @@ internal fun CustomizationTab(
                 Button(
                     onClick = onSave,
                     enabled = useCustomNames && saveState != SaveState.Saving,
-                    shape = CircleShape,
+                    shape = ControlShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 56.dp),
@@ -139,28 +131,8 @@ internal fun CustomizationTab(
                             SaveState.Saved -> "Saved ✓"
                             SaveState.Idle -> "Save names"
                         },
-                        weight = when (saveState) {
-                            SaveState.Saving -> 550
-                            SaveState.Saved -> 950
-                            SaveState.Idle -> 750
-                        },
-                        rond = 100f,
-                        grad = when (saveState) {
-                            SaveState.Saving -> 0f
-                            SaveState.Saved -> 100f
-                            SaveState.Idle -> 40f
-                        },
-                        wdth = when (saveState) {
-                            SaveState.Saving -> 90f
-                            SaveState.Saved -> 130f
-                            SaveState.Idle -> 110f
-                        },
-                        slnt = when (saveState) {
-                            SaveState.Saving -> -6f
-                            SaveState.Saved -> 0f
-                            SaveState.Idle -> 0f
-                        },
-                        style = MaterialTheme.typography.titleSmall,
+                        weight = 600,
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
             }
@@ -237,13 +209,11 @@ private fun SubjectOverrideCard(
                             imageVector = Icons.Outlined.AutoFixHigh,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(20.dp),
                         )
                         FlexText(
                             text = shorthand,
-                            weight = 800,
-                            rond = 100f,
-                            grad = 40f,
+                            weight = 600,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
@@ -255,7 +225,7 @@ private fun SubjectOverrideCard(
         Spacer(Modifier.height(16.dp))
 
         Surface(
-            shape = CircleShape,
+            shape = ControlShape,
             color = if (enabled) MaterialTheme.colorScheme.surfaceBright
             else MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.5f),
             border = BorderStroke(
@@ -268,7 +238,7 @@ private fun SubjectOverrideCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (overrideValue.isEmpty()) {

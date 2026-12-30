@@ -19,33 +19,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -55,8 +47,6 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,18 +63,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.shreyasskdev.tiledeck.BuildConfig
 import io.github.shreyasskdev.tiledeck.data.College
 import io.github.shreyasskdev.tiledeck.data.UpdateStatus
-import io.github.shreyasskdev.tiledeck.ui.theme.AnimatedFlexText
 import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Widgets
 
 private val PASSWORD_SHAPES = listOf(
     MaterialShapes.Cookie4Sided,
@@ -126,14 +118,19 @@ internal fun SettingsTab(
     onCheckForUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
 ) {
-    val palette = expressiveBadgePalette()
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 108.dp + navBarBottom),
+        contentPadding = tabPadding(),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        item {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionTile(Icons.Outlined.Widgets, "Add widgets", onOpenWidgets, Modifier.weight(1f).fillMaxHeight())
+                ActionTile(Icons.Outlined.Info, "About", onOpenAbout, Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+
         item {
             Section("Account") {
                 signInCard()
@@ -154,20 +151,6 @@ internal fun SettingsTab(
         }
 
         item {
-            Section("Widgets") {
-                GroupedRow(
-                    position = groupPosition(0, 1),
-                    title = "Add widgets",
-                    subtitle = "See every design and put it on your home screen",
-                    badgeColor = palette[0].first,
-                    badgeContent = { Icon(Icons.Outlined.Add, null, tint = palette[0].second) },
-                    onClick = onOpenWidgets,
-                    trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                )
-            }
-        }
-
-        item {
             Section("Sync") {
                 BackgroundRefreshCard(
                     currentMinutes = refreshInterval,
@@ -178,35 +161,12 @@ internal fun SettingsTab(
 
         item {
             Section("App") {
-                TileColumn(count = 2) { index, position ->
-                    if (index == 0) {
-                        VersionCard(
-                            status = updateStatus,
-                            lastCheckedAt = lastCheckedAt,
-                            onCheckForUpdates = onCheckForUpdates,
-                            onInstallUpdate = onInstallUpdate,
-                            shape = groupShape(position),
-                        )
-                    } else {
-                        GroupedRow(
-                            position = position,
-                            title = "About & privacy",
-                            subtitle = "Developers, data policy and how credentials are handled",
-                            badgeColor = palette[1].first,
-                            badgeContent = {
-                                Text(
-                                    text = "i",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = palette[1].second,
-                                )
-                            },
-                            onClick = onOpenAbout,
-                            rowContentDescription = "Open About and privacy screen",
-                            trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        )
-                    }
-                }
+                VersionCard(
+                    status = updateStatus,
+                    lastCheckedAt = lastCheckedAt,
+                    onCheckForUpdates = onCheckForUpdates,
+                    onInstallUpdate = onInstallUpdate,
+                )
             }
         }
     }
@@ -270,7 +230,7 @@ internal fun CredentialsCard(
                 text = error,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 20.dp, top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
 
@@ -279,19 +239,16 @@ internal fun CredentialsCard(
         Button(
             onClick = onSave,
             enabled = !loading && college != null && username.isNotBlank() && (passwordSaved || password.isNotBlank()),
-            shape = CircleShape,
+            shape = ControlShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp),
         ) {
             FlexText(
                 text = if (loading) "Checking…" else "Save & fetch attendance",
-                weight = if (loading) 550 else 800,
-                rond = 100f,
-                grad = if (loading) 0f else 60f,
-                wdth = if (loading) 90f else 115f,
-                slnt = if (loading) -6f else 0f,
-                style = MaterialTheme.typography.titleSmall,
+                weight = 600,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleMedium,
             )
         }
     }
@@ -308,7 +265,7 @@ internal fun ExpressiveField(
     var focused by remember { mutableStateOf(false) }
 
     Surface(
-        shape = CircleShape,
+        shape = ControlShape,
         color = MaterialTheme.colorScheme.surfaceBright,
         border = BorderStroke(
             width = if (focused) 2.dp else 1.dp,
@@ -320,7 +277,7 @@ internal fun ExpressiveField(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             BasicTextField(
@@ -375,7 +332,7 @@ private fun PasswordShapeField(
     }
 
     Surface(
-        shape = CircleShape,
+        shape = ControlShape,
         color = MaterialTheme.colorScheme.surfaceBright,
         border = BorderStroke(
             width = if (focused) 2.dp else 1.dp,
@@ -387,7 +344,7 @@ private fun PasswordShapeField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -536,7 +493,7 @@ private fun CutoffsCard(cutoffs: Cutoffs, onChange: (Cutoffs) -> Unit, shape: Sh
 private fun FontCard(font: AppFont, onChange: (AppFont) -> Unit, shape: Shape) {
     AppCard(shape = shape) {
         CardHeading("Font", "Widgets keep their original look with Google Sans Flex.")
-        ConnectedChoice(AppFont.entries.map { it to it.label }, font, onChange)
+        ChoicePills(AppFont.entries.map { it to it.label }, font, onChange)
     }
 }
 
@@ -544,7 +501,7 @@ private fun FontCard(font: AppFont, onChange: (AppFont) -> Unit, shape: Shape) {
 private fun ThemeCard(mode: ThemeMode, onChange: (ThemeMode) -> Unit, shape: Shape) {
     AppCard(shape = shape) {
         CardHeading("App theme", "Widgets always follow your phone's theme.")
-        ConnectedChoice(ThemeMode.entries.map { it to it.label }, mode, onChange)
+        ChoicePills(ThemeMode.entries.map { it to it.label }, mode, onChange)
     }
 }
 
@@ -561,15 +518,6 @@ private fun BackgroundRefreshCard(
         DEFAULT_REFRESH_MINUTES
     }
 
-    // ToggleButtonDefaults.colors() — the correct API for styling ToggleButtons.
-    // The previous ButtonGroupDefaults.connectedButtonGroupColors() does not exist.
-    val groupColors = ToggleButtonDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        checkedContainerColor = MaterialTheme.colorScheme.primary,
-        checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-    )
-
     AppCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Text(
             text = "Background refresh",
@@ -583,43 +531,9 @@ private fun BackgroundRefreshCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(
-                ButtonGroupDefaults.ConnectedSpaceBetween
-            ),
-        ) {
-            REFRESH_OPTIONS.forEachIndexed { index, (minutes, label) ->
-                val checked = minutes == displayedMinutes
-
-                ToggleButton(
-                    checked = checked,
-                    onCheckedChange = { onIntervalSelected(minutes) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { role = Role.RadioButton },
-                    shapes = when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        REFRESH_OPTIONS.lastIndex ->
-                            ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    colors = groupColors,
-                ) {
-                    FlexText(
-                        text = label,
-                        weight = if (checked) 850 else 400,
-                        rond = if (checked) 100f else 0f,
-                        grad = if (checked) 60f else -30f,
-                        wdth = if (checked) 115f else 85f,
-                        slnt = if (checked) 0f else -4f,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-        }
+        ChoicePills(REFRESH_OPTIONS, displayedMinutes, onIntervalSelected)
     }
 }
 
@@ -631,7 +545,6 @@ private fun VersionCard(
     lastCheckedAt: Long?,
     onCheckForUpdates: () -> Unit,
     onInstallUpdate: () -> Unit,
-    shape: Shape,
 ) {
     val currentVersion = remember {
         runCatching { BuildConfig.VERSION_NAME }.getOrDefault("unknown")
@@ -644,22 +557,15 @@ private fun VersionCard(
         is UpdateStatus.Error -> "Couldn't check for updates"
     }
     val chipText = when (status) {
-        null -> "CHECKING"
-        is UpdateStatus.UpToDate -> "UP TO DATE"
-        is UpdateStatus.Available -> "UPDATE"
-        is UpdateStatus.Error -> "OFFLINE"
+        null -> "Checking"
+        is UpdateStatus.UpToDate -> "Up to date"
+        is UpdateStatus.Available -> "Update"
+        is UpdateStatus.Error -> "Offline"
     }
-    val chipBg = when (status) {
-        null -> MaterialTheme.colorScheme.surfaceContainerHighest
-        is UpdateStatus.UpToDate -> MaterialTheme.colorScheme.tertiaryContainer
-        is UpdateStatus.Available -> MaterialTheme.colorScheme.primaryContainer
-        is UpdateStatus.Error -> MaterialTheme.colorScheme.errorContainer
-    }
-    val chipFg = when (status) {
-        null -> MaterialTheme.colorScheme.onSurfaceVariant
-        is UpdateStatus.UpToDate -> MaterialTheme.colorScheme.onTertiaryContainer
-        is UpdateStatus.Available -> MaterialTheme.colorScheme.onPrimaryContainer
-        is UpdateStatus.Error -> MaterialTheme.colorScheme.onErrorContainer
+    val chipTone = when (status) {
+        null, is UpdateStatus.Available -> ChipTone.Neutral
+        is UpdateStatus.UpToDate -> ChipTone.Good
+        is UpdateStatus.Error -> ChipTone.Bad
     }
     val supportingText = when (status) {
         null -> "Fetching the latest release info from GitHub."
@@ -670,43 +576,21 @@ private fun VersionCard(
         is UpdateStatus.Error -> status.message
     }
 
-    AppCard(shape = shape, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    AppCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FlexText(
-                text = "App version",
-                weight = 750,
-                rond = 100f,
-                grad = 30f,
-                wdth = 108f,
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Surface(shape = CircleShape, color = chipBg) {
-                FlexText(
-                    text = chipText,
-                    weight = 800,
-                    rond = 100f,
-                    grad = 50f,
-                    wdth = 112f,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = chipFg,
-                )
-            }
+            Text("App version", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Chip(chipText, chipTone)
         }
 
         Spacer(Modifier.height(12.dp))
 
         FlexText(
             text = "v$currentVersion",
-            weight = 850,
-            rond = 100f,
-            grad = 60f,
-            wdth = 120f,
-            opsz = 32f,
+            weight = 700,
             style = MaterialTheme.typography.headlineMedium,
         )
         Text(
@@ -729,14 +613,14 @@ private fun VersionCard(
         if (available != null) {
             Button(
                 onClick = onInstallUpdate,
-                shape = CircleShape,
+                shape = ControlShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp),
             ) {
                 Text(
                     text = "Get v${available.version}",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -746,7 +630,7 @@ private fun VersionCard(
         FilledTonalButton(
             onClick = onCheckForUpdates,
             enabled = status != null,
-            shape = CircleShape,
+            shape = ControlShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp),
@@ -763,7 +647,7 @@ private fun VersionCard(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (status == null) "Checking…" else "Check for updates",
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
         }

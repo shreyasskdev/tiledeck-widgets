@@ -8,6 +8,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.annotation.FontRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Dp
@@ -25,20 +26,20 @@ import androidx.glance.text.FontStyle
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
 import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 import kotlin.math.ceil
 
-/** Empty space above capital letters, as a share of the text size. */
-private const val TRIM_TOP = 0.18f
-
 private const val DISPLAY_SIZE_DP = 19f
+
+private val NUMBER = Regex("[0-9.]+%?")
 
 /**
  * Text in the chosen font.
  *
  * Google Sans Flex keeps the widgets' own look: system text with serif numbers. Widgets can only
- * name fonts installed on the phone, so Inter is drawn to a white bitmap instead. Tinting it keeps
+ * name fonts installed on the phone, so Geist is drawn to a white bitmap instead. Tinting it keeps
  * it following light and dark mode.
  *
  * A bitmap can't wrap by itself: pass [maxWidth] where the text may not fit on one line. [lift]
@@ -53,18 +54,28 @@ internal fun WidgetText(
     maxWidth: Dp? = null,
     lift: Dp = 0.dp,
 ) {
-    if (appFont != AppFont.Inter) {
+    if (appFont == AppFont.GoogleSansFlex) {
         Text(text, modifier, style, maxLines)
         return
     }
     val resources = LocalContext.current.resources
     val sizePx = (style.fontSize?.value ?: 14f) * resources.displayMetrics.density * resources.configuration.fontScale
-    InterText(text, sizePx, style.color, style.fontWeight?.value ?: 400, style.fontStyle == FontStyle.Italic, modifier, maxLines, maxWidth, lift)
+    BitmapText(
+        text, sizePx, style.color, style.fontWeight?.value ?: 400, style.fontStyle == FontStyle.Italic,
+        modifier, maxLines, maxWidth, lift, face = if (text.matches(NUMBER)) WidgetFace.GeistMono else WidgetFace.Geist,
+    )
 }
 
-/** Text in Inter, whichever font is chosen. */
+/** A font that widgets draw themselves. The trims are the empty space above capitals and below the baseline. */
+internal enum class WidgetFace(@param:FontRes val resId: Int, val trimTop: Float, val trimBottom: Float) {
+    Geist(R.font.geist, 0.23f, 0.04f),
+    GeistMono(R.font.geist_mono, 0.23f, 0.04f),
+    Inter(R.font.inter, 0.18f, 0f),
+}
+
+/** Text drawn to a white bitmap in [face]. */
 @Composable
-internal fun InterText(
+internal fun BitmapText(
     text: String,
     sizePx: Float,
     color: ColorProvider,
@@ -76,17 +87,18 @@ internal fun InterText(
     lift: Dp = 0.dp,
     /** Make a line that doesn't fit smaller before cutting it off, not only a long word. */
     shrinkLine: Boolean = false,
+    face: WidgetFace = WidgetFace.Inter,
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
     val widthPx = maxWidth?.let { (it.value * density).toInt().coerceAtLeast(1) }
 
-    val bitmap = remember(text, sizePx, weight, italic, widthPx, maxLines) {
-        val paint = widgetTextPaint(context, sizePx, weight, italic, AppFont.Inter)
+    val bitmap = remember(text, sizePx, weight, italic, widthPx, maxLines, face) {
+        val paint = facePaint(context, sizePx, weight, italic, face)
         // A word that can't fit on a line would be split anywhere, so make it a little smaller.
         if (widthPx != null) {
             val words = if (shrinkLine) listOf(text) else text.split(' ')
-            val smallest = sizePx * if (shrinkLine) 0.8f else 0.7f
+            val smallest = sizePx * if (shrinkLine) 0.8f else 0.55f
             while (paint.textSize > smallest && words.any { ceil(paint.measureText(it)) >= widthPx }) {
                 paint.textSize *= 0.97f
             }
@@ -103,8 +115,9 @@ internal fun InterText(
         // Slanted letters lean out of their own width.
         val lean = if (italic) ceil(sizePx * 0.14f).toInt() else 0
         // The font leaves room above capitals that the small widget tiles can't spare.
-        val trim = (sizePx * TRIM_TOP).toInt()
-        Bitmap.createBitmap(used + lean, (layout.height - trim).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val trim = (paint.textSize * face.trimTop).toInt()
+        val trimBottom = (paint.textSize * face.trimBottom).toInt()
+        Bitmap.createBitmap(used + lean, (layout.height - trim - trimBottom).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             .also { bitmap ->
                 val canvas = Canvas(bitmap)
                 canvas.translate(0f, -trim.toFloat())
@@ -121,18 +134,30 @@ internal fun InterText(
 }
 
 /** White paint in the chosen font. */
-internal fun widgetTextPaint(context: Context, sizePx: Float, weight: Int, italic: Boolean = false, font: AppFont = appFont): TextPaint =
-    TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
-        color = android.graphics.Color.WHITE
-        textSize = sizePx
-        if (font != AppFont.Inter) {
-            typeface = if (weight >= 700) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            return@apply
+internal fun widgetTextPaint(context: Context, sizePx: Float, weight: Int): TextPaint =
+    if (appFont == AppFont.Geist) {
+        facePaint(context, sizePx, weight, italic = false, WidgetFace.Geist)
+    } else {
+        whitePaint(sizePx).apply { typeface = if (weight >= 700) Typeface.DEFAULT_BOLD else Typeface.DEFAULT }
+    }
+
+private fun whitePaint(sizePx: Float) = TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
+    color = android.graphics.Color.WHITE
+    textSize = sizePx
+}
+
+private fun facePaint(context: Context, sizePx: Float, weight: Int, italic: Boolean, face: WidgetFace): TextPaint =
+    whitePaint(sizePx).apply {
+        val large = sizePx >= DISPLAY_SIZE_DP * context.resources.displayMetrics.density
+        typeface = ResourcesCompat.getFont(context, face.resId)
+        // Inter's display cut keeps large numbers tight; small labels need the roomier text cut.
+        val opsz = if (face == WidgetFace.Inter) ", 'opsz' ${if (large) 32 else 14}" else ""
+        fontVariationSettings = "'wght' ${weight.coerceIn(100, 700)}$opsz"
+        letterSpacing = when (face) {
+            WidgetFace.Geist -> if (large) -0.02f else 0f
+            WidgetFace.GeistMono -> -0.05f
+            WidgetFace.Inter -> 0f
         }
-        typeface = ResourcesCompat.getFont(context, AppFont.Inter.resId)
-        // The display cut keeps large numbers tight; small labels need the roomier text cut.
-        val opsz = if (sizePx >= DISPLAY_SIZE_DP * context.resources.displayMetrics.density) 32 else 14
-        fontVariationSettings = "'wght' ${weight.coerceIn(100, AppFont.Inter.maxWeight)}, 'opsz' $opsz"
-        // Inter's italic is a slanted upright, so slanting it here saves a second font file.
+        // Neither font brings an italic, so slanting the upright saves a second font file.
         if (italic) textSkewX = -0.165f
     }

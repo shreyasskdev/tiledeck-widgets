@@ -5,13 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -83,7 +80,7 @@ private fun AssignmentsSection(assignments: List<Assignment>) {
         if (rest.isNotEmpty()) {
             FilledTonalButton(
                 onClick = { showAll = !showAll },
-                shape = CircleShape,
+                shape = ControlShape,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
                 Text(
@@ -108,10 +105,10 @@ private fun AssignmentTile(assignment: Assignment, position: GroupPosition) {
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    FlexText(text = assignment.title, weight = 750, style = MaterialTheme.typography.titleMedium)
+                    FlexText(text = assignment.title, weight = 600, style = MaterialTheme.typography.titleMedium)
                     Text(
                         listOf(code, titleCase(name)).filter { it.isNotEmpty() }.joinToString(" • "),
                         style = MaterialTheme.typography.bodyMedium,
@@ -140,7 +137,7 @@ private fun AssignmentTile(assignment: Assignment, position: GroupPosition) {
                     if (assignment.questionUrl.isNotEmpty()) {
                         FilledTonalButton(
                             onClick = { runCatching { uriHandler.openUri(assignment.questionUrl) } },
-                            shape = CircleShape,
+                            shape = ControlShape,
                         ) {
                             Text("Open question", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         }
@@ -181,7 +178,7 @@ private fun SessionalSection(data: Coursework) {
             EmptyTile("No sessional marks this semester")
         } else {
             if (exams.size > 1) {
-                ConnectedChoice(exams.map { it to if (exams.size > 3) "$it" else "Exam $it" }, selected) { picked = it }
+                ChoicePills(exams.map { it to if (exams.size > 3) "$it" else "Exam $it" }, selected) { picked = it }
             }
             MarkList(data.marks.sessionals.getValue(selected), "")
         }
@@ -199,8 +196,8 @@ private fun MarkList(marks: List<Mark>, empty: String) {
         val (code, name) = splitSubject(mark.subject)
         AppCard(shape = groupShape(position), contentPadding = 16.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    FlexText(text = titleCase(name), weight = 750, style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.weight(1f)) {
+                    FlexText(text = titleCase(name), weight = 600, style = MaterialTheme.typography.titleMedium)
                     val under = listOf(code, if (mark.exam.isEmpty()) "" else "Exam ${mark.exam}").filter { it.isNotEmpty() }
                     if (under.isNotEmpty()) {
                         Text(
@@ -215,7 +212,7 @@ private fun MarkList(marks: List<Mark>, empty: String) {
                     Chip(mark.obtained.ifEmpty { "--" }, ChipTone.Neutral)
                 } else {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        FlexText(text = mark.obtained, weight = 850, style = MaterialTheme.typography.headlineSmall)
+                        FlexText(text = mark.obtained, number = true, weight = 700, style = MaterialTheme.typography.headlineSmall)
                         if (mark.max.isNotEmpty()) {
                             Text(
                                 " / ${mark.max}",
