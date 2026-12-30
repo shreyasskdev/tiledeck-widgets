@@ -1,5 +1,6 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.foundation.layout.heightIn
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -138,7 +139,7 @@ internal fun SetupGuide(signInCard: @Composable () -> Unit, onSkip: () -> Unit) 
             Button(
                 onClick = { step++ },
                 shape = CircleShape,
-                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(56.dp),
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp),
             ) {
                 FlexText(text = if (step == 0) "Get started" else "Next: sign in", weight = 800, style = MaterialTheme.typography.titleSmall)
             }
