@@ -1,26 +1,25 @@
 package io.github.shreyasskdev.tiledeck.widget
 
-import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WidgetDataTest {
-    private fun subject(code: String, present: Int, total: Int) =
-        SubjectAttendance(code, code, present, total, if (total > 0) present * 100.0 / total else 0.0)
+    private fun subject(name: String, present: Int, total: Int) =
+        SubjectRow(name, name, if (total > 0) present * 100.0 / total else 0.0, if (total > 0) Tone.Good else Tone.None, "", "")
 
-    @Test fun `six subjects are all shown`() {
-        val six = (1..6).map { subject("S$it", it, 10) }
-        assertEquals(six, lowestSubjects(six))
+    @Test fun `subjects that fit are all shown`() {
+        val eight = (1..8).map { subject("S$it", it, 10) }
+        assertEquals(eight, lowestSubjects(eight, 8))
     }
 
     @Test fun `with more subjects the lowest stay, in their own order`() {
         val eight = listOf(9, 3, 10, 5, 8, 4, 7, 6).mapIndexed { i, present -> subject("S$i", present, 10) }
-        assertEquals(listOf("S1", "S3", "S4", "S5", "S6", "S7"), lowestSubjects(eight).map { it.code })
+        assertEquals(listOf("S1", "S3", "S4", "S5", "S6", "S7"), lowestSubjects(eight, 6).map { it.name })
     }
 
     @Test fun `a subject without classes is left out first`() {
         val seven = listOf(subject("NEW", 0, 0)) + (1..6).map { subject("S$it", 10, 10) }
-        assertEquals((1..6).map { "S$it" }, lowestSubjects(seven).map { it.code })
+        assertEquals((1..6).map { "S$it" }, lowestSubjects(seven, 6).map { it.name })
     }
 
     @Test fun `names in capitals become readable`() {

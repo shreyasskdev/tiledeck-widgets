@@ -56,8 +56,10 @@ or dark theme:
 - **Total**: Total ring, Total in color, Total and hours
 
 The setup guide shows them all with an **Add** button. Later, find them in
-**Settings → Add widgets**. With more than six subjects, the attendance designs
-show the six with the lowest attendance. Tapping a widget opens the app.
+**Settings → Add widgets**. The attendance designs adjust to how many subjects
+you have. At their normal size, Subject list fits 8, Rings with advice 9, and Rings
+and Subject bars 10. With more, they show the ones with the lowest attendance. Tapping a widget opens
+the app.
 
 ## iPhone and iPad
 There is no iOS app. [`ios/TileDeck.js`](ios/TileDeck.js) shows your attendance

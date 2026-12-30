@@ -121,6 +121,7 @@ internal suspend fun refreshStyledWidgets(context: Context, timetableOnly: Boole
 private class Frame(val scale: Float, val width: Float, val height: Float) {
     val Number.u: Dp get() = (toFloat() * scale).dp
     val inner get() = width - 2 * PADDING
+    val innerHeight get() = height - 2 * PADDING
 }
 
 private const val PADDING = 16f
@@ -161,21 +162,29 @@ private fun Frame.Card(design: WidgetDesign, data: WidgetData?) {
 
 // ───────────────────────────── Attendance ─────────────────────────────
 
+/** One row of rings, or two when there are more than six subjects. */
 @Composable
 private fun Frame.Rings(data: WidgetData) {
-    val cell = inner / data.subjects.size
-    val ring = minOf(cell - 7f, 62f)
+    val subjects = lowestSubjects(data.subjects, 10)
+    val rows = if (subjects.size > 6) subjects.chunked((subjects.size + 1) / 2) else listOf(subjects)
+    val columns = rows.first().size
+    val cell = inner / columns
+    val gap = if (rows.size > 1) 3f else 7f
+    val ring = minOf(cell - 7f, (innerHeight - 18f) / rows.size - gap - 18f, 62f)
     Column(GlanceModifier.fillMaxSize()) {
         // Red alone shouldn't be the only sign of a problem.
         val low = data.subjects.count { it.tone == Tone.Low }
         TitleRow("Attendance", data.total.percent.oneDecimal() + if (low > 0) "  •  $low low" else "")
-        Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-            data.subjects.forEach { subject ->
-                Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    SubjectRing(subject, ring)
-                    Gap(7f)
-                    Label(subject.short, 12f, Ink, 650, maxWidth = cell - 4f)
+        rows.forEach { row ->
+            Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
+                row.forEach { subject ->
+                    Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SubjectRing(subject, ring)
+                        Gap(gap)
+                        Label(subject.short, 12f, Ink, 650, maxWidth = cell - 4f)
+                    }
                 }
+                repeat(columns - row.size) { Spacer(GlanceModifier.defaultWeight()) }
             }
         }
     }
@@ -183,19 +192,20 @@ private fun Frame.Rings(data: WidgetData) {
 
 @Composable
 private fun Frame.RingsAdvice(data: WidgetData) {
-    val rows = data.subjects.chunked(3)
+    val rows = lowestSubjects(data.subjects, 3 * fitting(innerHeight, 44f)).chunked(3)
     val columns = rows.first().size
-    val text = inner / columns - 46f - 7f - 2f
+    val ring = minOf(46f, innerHeight / rows.size - 6f)
+    val text = inner / columns - ring - 7f - 2f
     Column(GlanceModifier.fillMaxSize()) {
         rows.forEach { row ->
             Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                 row.forEach { subject ->
                     Row(GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
-                        SubjectRing(subject, 46f)
+                        SubjectRing(subject, ring)
                         Spacer(GlanceModifier.width(7.u))
                         Column {
-                            Label(subject.short, 14f, Ink, 650, maxWidth = text)
-                            Gap(3f)
+                            Label(subject.short, if (ring < 46f) 13f else 14f, Ink, 650, maxWidth = text)
+                            Gap(if (ring < 46f) 1f else 3f)
                             Label(subject.advice, 11f, Dim, maxWidth = text)
                         }
                     }
@@ -208,15 +218,17 @@ private fun Frame.RingsAdvice(data: WidgetData) {
 
 @Composable
 private fun Frame.SubjectList(data: WidgetData) {
+    val subjects = lowestSubjects(data.subjects, fitting(innerHeight, 17f))
+    val size = if (innerHeight / subjects.size < 18f) 12f else 13f
     Column(GlanceModifier.fillMaxSize()) {
-        data.subjects.forEachIndexed { index, subject ->
+        subjects.forEachIndexed { index, subject ->
             ListItem(index) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Label(subject.name, 13f, Ink, 500, maxWidth = inner - 112f)
+                    Label(subject.name, size, Ink, 500, maxWidth = inner - 112f)
                     Spacer(GlanceModifier.defaultWeight())
                     Label(subject.advice, 11f, Dim, maxWidth = 66f)
                     Box(GlanceModifier.width(44.u), contentAlignment = Alignment.CenterEnd) {
-                        Label("${subject.percent.toInt()}%", 13f, subject.tone.textColor, 650)
+                        Label("${subject.percent.toInt()}%", size, subject.tone.textColor, 650)
                     }
                 }
             }
@@ -226,6 +238,10 @@ private fun Frame.SubjectList(data: WidgetData) {
 
 @Composable
 private fun Frame.SubjectBars(data: WidgetData) {
+    val listHeight = innerHeight - 82f
+    val subjects = lowestSubjects(data.subjects, fitting(listHeight, 26f))
+    // With many subjects the advice moves up, next to the percentage.
+    val compact = listHeight / subjects.size < 42f
     Column(GlanceModifier.fillMaxSize()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column {
@@ -237,23 +253,33 @@ private fun Frame.SubjectBars(data: WidgetData) {
             Ring(58f, 8f, data.total.percent, data.total.tone.color)
         }
         Gap(10f)
-        data.subjects.forEachIndexed { index, subject ->
-            ListItem(index) {
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Label(subject.name, 13.5f, Ink, 500, maxWidth = inner - 50f)
-                    Spacer(GlanceModifier.defaultWeight())
-                    Label("${subject.percent.toInt()}%", 13.5f, Ink, 650)
-                }
-                Gap(5f)
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Bar(inner - 68f, 6f, subject.percent, subject.tone.color)
-                    Spacer(GlanceModifier.defaultWeight())
-                    Label(subject.advice, 11f, Dim, maxWidth = 62f)
+        Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
+            subjects.forEachIndexed { index, subject ->
+                ListItem(index) {
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Label(subject.name, 13.5f, Ink, 500, maxWidth = inner - if (compact) 112f else 50f)
+                        Spacer(GlanceModifier.defaultWeight())
+                        if (compact) Label(subject.advice, 11f, Dim, maxWidth = 62f)
+                        Box(GlanceModifier.width(44.u), contentAlignment = Alignment.CenterEnd) {
+                            Label("${subject.percent.toInt()}%", 13.5f, Ink, 650)
+                        }
+                    }
+                    Gap(if (compact) 3f else 5f)
+                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Bar(if (compact) inner else inner - 68f, if (compact) 5f else 6f, subject.percent, subject.tone.color)
+                        if (!compact) {
+                            Spacer(GlanceModifier.defaultWeight())
+                            Label(subject.advice, 11f, Dim, maxWidth = 62f)
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** How many rows of [rowHeight] fit in [space]. Glance draws at most 10 children. */
+private fun fitting(space: Float, rowHeight: Float) = (space / rowHeight).toInt().coerceIn(1, 10)
 
 @Composable
 private fun Frame.MostUrgent(data: WidgetData) {
