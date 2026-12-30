@@ -243,10 +243,10 @@ const longAdvice = s => s.total === 0 ? "No classes yet" : isLow(s) ? `Attend th
 const tone = s => s.total === 0 ? DIM : isLow(s) ? RED : GREEN
 const textTone = s => s.total === 0 ? DIM : isLow(s) ? RED_TEXT : GREEN_TEXT
 
-/** Up to six, in Etlab's order. With more, the ones with the best attendance are left out. */
-function shownSubjects(data) {
+/** Up to `max`, in Etlab's order. With more, the ones with the best attendance are left out. */
+function shownSubjects(data, max) {
   const rank = s => s.total ? s.percent : 1000
-  const keep = [...data.subjects].sort((a, b) => rank(a) - rank(b)).slice(0, 6)
+  const keep = [...data.subjects].sort((a, b) => rank(a) - rank(b)).slice(0, max)
   return data.subjects.filter(s => keep.includes(s))
 }
 
@@ -384,16 +384,17 @@ const DESIGNS = {
   },
   medium: {
     rings(w, data) {
-      const list = shownSubjects(data), cell = Math.floor(innerWidth() / 3)
+      const list = shownSubjects(data, 9), cell = Math.floor(innerWidth() / 3)
+      const [size, height, name] = list.length > 6 ? [32, 36, 13] : [40, 52, 14]
       for (let i = 0; i < list.length; i += 3) {
         w.addSpacer()
         const line = row(w)
         for (const s of list.slice(i, i + 3)) {
           const item = row(line, 6)
-          item.size = new Size(cell, 52)
-          text(ring(item, s.percent, tone(s), 40, 5), Math.floor(s.percent), 13, INK, "semibold")
+          item.size = new Size(cell, height)
+          text(ring(item, s.percent, tone(s), size, size / 8), Math.floor(s.percent), size > 32 ? 13 : 11, INK, "semibold")
           const words = column(item, 1)
-          text(words, shortName(s.name, s.code), 14, INK, "semibold")
+          text(words, shortName(s.name, s.code), name, INK, "semibold")
           text(words, advice(s), 11, DIM)
           item.addSpacer()
         }
@@ -402,13 +403,14 @@ const DESIGNS = {
       w.addSpacer()
     },
     list(w, data) {
-      for (const s of shownSubjects(data)) {
+      const list = shownSubjects(data, 8), size = list.length > 6 ? 12 : 13
+      for (const s of list) {
         w.addSpacer()
         const line = row(w, 8)
-        text(line, s.name, 13, INK, "medium")
+        text(line, s.name, size, INK, "medium")
         line.addSpacer()
         text(line, advice(s), 11, DIM)
-        text(line, `${Math.floor(s.percent)}%`, 13, textTone(s), "semibold")
+        text(line, `${Math.floor(s.percent)}%`, size, textTone(s), "semibold")
       }
       w.addSpacer()
     },
@@ -435,14 +437,21 @@ const DESIGNS = {
       text(words, oneDecimal(data.percent), 44, INK, "light")
       top.addSpacer()
       ring(top, data.percent, tone(all), 58, 8)
-      for (const s of shownSubjects(data)) {
+      // With many subjects the advice moves up, next to the percentage.
+      const list = shownSubjects(data, 10), compact = list.length > 6, size = list.length > 8 ? 12 : 13
+      for (const s of list) {
         w.addSpacer()
-        const line = row(w)
-        text(line, s.name, 13, INK, "medium")
+        const line = row(w, compact ? 8 : 0)
+        text(line, s.name, size, INK, "medium")
         line.addSpacer()
-        text(line, `${Math.floor(s.percent)}%`, 13, INK, "semibold")
-        w.addSpacer(4)
+        if (compact) text(line, advice(s), 11, DIM)
+        text(line, `${Math.floor(s.percent)}%`, size, INK, "semibold")
+        w.addSpacer(list.length > 8 ? 2 : 4)
         const below = row(w)
+        if (compact) {
+          bar(below, s.percent, tone(s), innerWidth())
+          continue
+        }
         bar(below, s.percent, tone(s), innerWidth() - 74)
         below.addSpacer()
         text(below, advice(s), 11, DIM)

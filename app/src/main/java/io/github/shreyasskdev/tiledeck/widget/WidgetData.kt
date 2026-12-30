@@ -14,8 +14,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-internal const val MAX_SUBJECTS = 6
-
 internal enum class Tone { Good, Low, None }
 
 internal class SubjectRow(val name: String, val short: String, val percent: Double, val tone: Tone, val advice: String, val longAdvice: String)
@@ -39,7 +37,7 @@ internal fun loadWidgetData(context: Context): WidgetData? {
     val result = prefs.getLastResultForDisplay() ?: return null
     val cutoffs = prefs.getCutoffs()
     val names = if (prefs.getUseCustomNames()) prefs.getSubjectNames() else emptyMap()
-    val rows = lowestSubjects(result.subjects).map { subjectRow(it, names, cutoffs) }
+    val rows = result.subjects.map { subjectRow(it, names, cutoffs) }
     return WidgetData(
         total = totalRow(result, cutoffs),
         subjects = rows,
@@ -48,10 +46,10 @@ internal fun loadWidgetData(context: Context): WidgetData? {
     )
 }
 
-/** Keeps Etlab's order. When there are too many subjects, the ones with the best attendance are left out. */
-internal fun lowestSubjects(subjects: List<SubjectAttendance>, max: Int = MAX_SUBJECTS): List<SubjectAttendance> {
+/** Keeps Etlab's order. When more than [max] subjects don't fit, the ones with the best attendance are left out. */
+internal fun lowestSubjects(subjects: List<SubjectRow>, max: Int): List<SubjectRow> {
     if (subjects.size <= max) return subjects
-    val keep = subjects.indices.sortedBy { if (subjects[it].total > 0) subjects[it].percent else Double.MAX_VALUE }.take(max).toSet()
+    val keep = subjects.indices.sortedBy { if (subjects[it].tone != Tone.None) subjects[it].percent else Double.MAX_VALUE }.take(max).toSet()
     return subjects.filterIndexed { index, _ -> index in keep }
 }
 
