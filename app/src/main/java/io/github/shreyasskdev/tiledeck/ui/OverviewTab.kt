@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import io.github.shreyasskdev.tiledeck.data.noClassesYet
 import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.data.AttendanceAdvice
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
@@ -89,7 +90,7 @@ internal fun OverviewTab(
 
         item { RefreshBar(updatedText, loading, onRefresh) }
 
-        if (result != null) item { TotalCard(result.overallPercent, cutoffs) }
+        if (result != null) item { TotalCard(result.overallPercent, result.noClassesYet, cutoffs) }
 
         if (includeDutyLeave != null) {
             item {
@@ -106,10 +107,11 @@ internal fun OverviewTab(
 
         if (hasSubjects) {
             item {
-                val atRisk = subjects.count { it.percent < cutoffs.safe }
+                val started = subjects.filterNot { it.noClassesYet }
+                val atRisk = started.count { it.percent < cutoffs.safe }
                 StatsRow(
                     Stat(subjects.size, "Subjects"),
-                    Stat(subjects.size - atRisk, "Safe"),
+                    Stat(started.size - atRisk, "Safe"),
                     Stat(atRisk, "At risk", bad = atRisk > 0),
                 )
             }
@@ -178,7 +180,7 @@ private fun RefreshBar(updatedText: String, loading: Boolean, onRefresh: () -> U
 }
 
 @Composable
-private fun TotalCard(overall: Double, cutoffs: Cutoffs) {
+private fun TotalCard(overall: Double, noClassesYet: Boolean, cutoffs: Cutoffs) {
     val onTrack = overall >= cutoffs.safe
     AppCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         FlowRow(
@@ -188,7 +190,11 @@ private fun TotalCard(overall: Double, cutoffs: Cutoffs) {
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Overall attendance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Chip(if (onTrack) "On track" else "Low attendance", if (onTrack) ChipTone.Good else ChipTone.Bad)
+            when {
+                noClassesYet -> Chip("No classes yet", ChipTone.Neutral)
+                onTrack -> Chip("On track", ChipTone.Good)
+                else -> Chip("Low attendance", ChipTone.Bad)
+            }
         }
         LimitTextScale {
             FlexText(
@@ -274,7 +280,7 @@ internal fun StatsRow(vararg stats: Stat) {
 private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoffs: Cutoffs, shape: Shape) {
     var open by rememberSaveable(subject.code) { mutableStateOf(false) }
     val advice = adviseAttendance(subject.present, subject.total, cutoffs)
-    val low = subject.percent < cutoffs.safe
+    val low = subject.percent < cutoffs.safe && !subject.noClassesYet
 
     AppCard(
         shape = shape,
@@ -305,7 +311,7 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
                 text = "${subject.percent.percentText()}%",
                 weight = 700,
                 style = MaterialTheme.typography.titleLarge,
-                color = standingColor(subject.percent, cutoffs),
+                color = if (subject.noClassesYet) MaterialTheme.colorScheme.onSurfaceVariant else standingColor(subject.percent, cutoffs),
             )
         }
 
@@ -320,7 +326,7 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
         ) {
             Text(
                 modifier = Modifier.weight(1f),
-                text = "${subject.present} of ${subject.total} hours attended",
+                text = if (subject.noClassesYet) "No classes yet" else "${subject.present} of ${subject.total} hours attended",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

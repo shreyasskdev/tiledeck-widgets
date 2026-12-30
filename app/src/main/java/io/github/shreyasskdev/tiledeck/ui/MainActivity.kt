@@ -51,6 +51,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -322,6 +323,16 @@ fun AttendanceExpressiveApp(
             lastCheckedAt = UpdateChecker.lastCheckedAt(context.applicationContext)
             if (checked is UpdateStatus.Available && UpdateChecker.shouldRemind()) {
                 showUpdateDialog = true
+            }
+        }
+    }
+
+    // "9m ago" keeps counting while the app is open, and is right again when it is reopened.
+    val updatedText by produceState(prefs.getLastUpdatedText(), fetches, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = prefs.getLastUpdatedText()
+                delay(30_000)
             }
         }
     }
@@ -627,7 +638,7 @@ fun AttendanceExpressiveApp(
                             when (AppTab.entries[page]) {
                                 AppTab.Overview -> OverviewTab(
                                     result = shownResult,
-                                    updatedText = prefs.getLastUpdatedText(),
+                                    updatedText = updatedText,
                                     loading = loading,
                                     nameOverrides = nameOverrides,
                                     useCustomNames = useCustomNames,

@@ -51,6 +51,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import io.github.shreyasskdev.tiledeck.data.noClassesYet
 import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
@@ -161,6 +162,7 @@ class AttendanceWidget : GlanceAppWidget() {
                     SummaryCard(
                         cutoffs = cutoffs,
                         overallPercent = result.overallPercent,
+                        noClassesYet = result.noClassesYet,
                         updatedText = updatedText,
                         modifier = GlanceModifier
                             .width(84.dp)
@@ -241,10 +243,11 @@ class AttendanceWidget : GlanceAppWidget() {
     private fun SummaryCard(
         cutoffs: Cutoffs,
         overallPercent: Double,
+        noClassesYet: Boolean,
         updatedText: String,
         modifier: GlanceModifier
     ) {
-        val statusLabel = if (overallPercent >= cutoffs.safe) "On Track" else "Low"
+        val statusLabel = if (noClassesYet) "No classes" else if (overallPercent >= cutoffs.safe) "On Track" else "Low"
         val labelColorProvider = GlanceTheme.colors.primaryContainer
 
         Box(
@@ -365,12 +368,12 @@ class AttendanceWidget : GlanceAppWidget() {
         }
         val background = when {
             subject.percent >= cutoffs.excellent -> GlanceTheme.colors.tertiaryContainer
-            subject.percent >= cutoffs.safe -> GlanceTheme.colors.secondaryContainer
+            subject.percent >= cutoffs.safe || subject.noClassesYet -> GlanceTheme.colors.secondaryContainer
             else -> GlanceTheme.colors.errorContainer
         }
         val onBackground = when {
             subject.percent >= cutoffs.excellent -> GlanceTheme.colors.onTertiaryContainer
-            subject.percent >= cutoffs.safe -> GlanceTheme.colors.onSecondaryContainer
+            subject.percent >= cutoffs.safe || subject.noClassesYet -> GlanceTheme.colors.onSecondaryContainer
             else -> GlanceTheme.colors.onErrorContainer
         }
 
