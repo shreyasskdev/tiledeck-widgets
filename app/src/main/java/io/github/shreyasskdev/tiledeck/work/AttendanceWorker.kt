@@ -1,6 +1,7 @@
 package io.github.shreyasskdev.tiledeck.work
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -9,6 +10,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
+import io.github.shreyasskdev.tiledeck.data.TooManyLoginsException
 import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.isRejectedLogin
 import io.github.shreyasskdev.tiledeck.ui.refreshAttendanceWidgets
@@ -38,6 +40,7 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
                     prefs.addRejectedLogin()
                     Result.failure()
                 }
+                e is TooManyLoginsException -> Result.failure()   // the next regular refresh is soon enough
                 runAttemptCount < 2 -> Result.retry()
                 else -> Result.failure()
             }
@@ -57,6 +60,10 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
                 .setConstraints(
                     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                 )
+                // This is planned right after a fetch, so the first run can wait. Without it everybody
+                // who signs in would fetch everything twice.
+                .setInitialDelay(clampedInterval, TimeUnit.MINUTES)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
                 .build()
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(

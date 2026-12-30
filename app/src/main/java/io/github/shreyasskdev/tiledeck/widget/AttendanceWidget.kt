@@ -177,7 +177,9 @@ class AttendanceWidget : GlanceAppWidget() {
                             .defaultWeight()
                             .fillMaxHeight()
                     ) {
-                        val rows = result.subjects.chunked(2)
+                        // Glance fails with more than 10 rows, so beyond 20 subjects the best ones are left out.
+                        val rows = result.subjects.sortedBy { if (it.noClassesYet) Double.MAX_VALUE else it.percent }.take(20)
+                            .toSet().let { shown -> result.subjects.filter { it in shown } }.chunked(2)
                         rows.forEachIndexed { index, pair ->
                             val isTopRow = (index == 0)
                             val isBottomRow = (index == rows.size - 1)

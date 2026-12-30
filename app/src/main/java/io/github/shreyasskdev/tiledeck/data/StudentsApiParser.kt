@@ -168,7 +168,7 @@ internal object StudentsApiParser {
     private fun code(o: JSONObject, key: String): String =
         o.text("display_code").ifEmpty { o.text(key) }.replace(Regex("""\s*\([^)]*\)$"""), "").uppercase()
 
-    private fun JSONObject.number(key: String): Double? = text(key).removeSuffix("%").trim().toDoubleOrNull()
+    private fun JSONObject.number(key: String): Double? = text(key).toPercentOrNull()
 
     private fun plain(value: Double): String =
         if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()

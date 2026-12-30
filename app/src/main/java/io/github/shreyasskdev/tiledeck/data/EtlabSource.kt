@@ -2,6 +2,7 @@ package io.github.shreyasskdev.tiledeck.data
 
 import okhttp3.OkHttpClient
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** Somewhere attendance, the calendar and coursework can be fetched from. */
 interface EtlabSource {
@@ -11,7 +12,10 @@ interface EtlabSource {
 }
 
 /** Shared, so that open connections to Etlab are reused between refreshes. */
-private val etlabClient by lazy { OkHttpClient() }
+private val etlabClient by lazy {
+    // Etlab can be slow when a whole college opens it at once.
+    OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+}
 
 /** The classic API of the [college]'s Etlab, with the newer one as a backup. */
 fun etlabSource(college: College): EtlabSource =
@@ -47,5 +51,5 @@ class FallbackSource(private val primary: EtlabSource, private val backup: Etlab
         }
 
     private fun Exception.isOutage() =
-        this is IOException || this is ParsingException || this is SessionExpiredException
+        this is IOException || this is ParsingException || this is SessionExpiredException || this is TooManyLoginsException
 }

@@ -194,7 +194,7 @@ class EtlabRepository(
         baseClient.newCall(request).execute().use { response ->
             val bodyText = response.body?.string().orEmpty()
             val json = runCatching { JSONObject(bodyText) }.getOrNull()
-                ?: throw ParsingException(
+                ?: throw if (response.code == 429) TooManyLoginsException() else ParsingException(
                     "Etlab isn't working properly right now (HTTP ${response.code}). Try again later."
                 )
 
@@ -202,14 +202,7 @@ class EtlabRepository(
             val accessToken = json.optString("access_token", "")
 
             if (!loggedIn || accessToken.isBlank()) {
-                val serverError = json.optString("error", "").takeIf { it.isNotBlank() }
-                if (serverError != null) {
-                    // Such a message is about the app or the server, not about this login.
-                    val aboutApp = Regex("update|upgrade|discontinu|maintenance|version", RegexOption.IGNORE_CASE)
-                    throw if (aboutApp.containsMatchIn(serverError)) ParsingException(serverError)
-                    else LoginRejectedException(serverError)
-                }
-                throw InvalidCredentialsException()
+                throw loginFailure(response.code, json, json.text("error"))
             }
 
             return Login(accessToken, json.text("sem_id"))
@@ -268,8 +261,8 @@ class EtlabRepository(
 
             for (i in 0 until subjectsJson.length()) {
                 val s = subjectsJson.optJSONObject(i) ?: continue
-                val code = s.optString("code", "").trim().uppercase()
-                val name = s.optString("subject", "").trim()
+                val code = s.text("code").uppercase()
+                val name = s.text("subject")
                 if (code.isBlank()) continue
 
                 // "total_subject" is formatted "present/total", e.g. "23/24".
@@ -278,10 +271,7 @@ class EtlabRepository(
                 val present = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0
                 val total = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
 
-                val percent = s.optString("percentage_subject", "")
-                    .replace("%", "")
-                    .trim()
-                    .toDoubleOrNull()
+                val percent = s.text("percentage_subject").toPercentOrNull()
                     ?: if (total > 0) (present * 100.0 / total) else 0.0
 
                 // Same format, with duty leave counted as attended.
@@ -302,10 +292,7 @@ class EtlabRepository(
                 sumTotal += total
             }
 
-            val overallPercent = json.optString("total_percent", "")
-                .replace("%", "")
-                .trim()
-                .toDoubleOrNull()
+            val overallPercent = json.text("total_percent").toPercentOrNull()
                 ?: if (sumTotal > 0) (sumPresent * 100.0 / sumTotal) else 0.0
 
             return AttendanceResult(
@@ -351,7 +338,7 @@ class EtlabRepository(
                 for (j in 0 until subjectsJson.length()) {
                     val subJson = subjectsJson.optJSONObject(j) ?: continue
                     val hour = subJson.optInt("hour", 0)
-                    val subject = subJson.optString("subject", "").trim()
+                    val subject = subJson.text("subject")
                     subjects.add(TimetableSubjectResult(hour, subject))
                 }
                 days.add(TimetableDayResult(day, subjects))
