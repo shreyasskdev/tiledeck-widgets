@@ -1,5 +1,6 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
 import android.content.Context
 import android.os.Build
@@ -358,7 +359,7 @@ fun AttendanceExpressiveApp(
                             calendarState.reset()
                             courseworkState.reset()
                         }
-                        status = "Attendance fetched successfully! (%.1f%%)".format(fetched.view(includeDutyLeave).overallPercent)
+                        status = "Attendance fetched successfully! (${fetched.view(includeDutyLeave).overallPercent.percentText()}%)"
                     }
                 } catch (e: InvalidCredentialsException) {
                     withContext(Dispatchers.Main) { showError("Wrong username or password.") }

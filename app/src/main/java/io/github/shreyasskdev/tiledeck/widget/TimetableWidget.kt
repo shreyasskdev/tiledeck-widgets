@@ -58,6 +58,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.LBSCEK
@@ -764,7 +765,7 @@ private fun BloomLayout(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "%.0f%% overall".format(overallPercent),
+                        "${overallPercent.percentText()}% overall",
                         style = TextStyle(
                             color = if (good) GlanceTheme.colors.onTertiaryContainer
                             else GlanceTheme.colors.onErrorContainer,

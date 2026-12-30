@@ -50,4 +50,8 @@ class AttendanceAdviceTest {
         assertEquals(listOf(6, 9), view.subjects.map { it.present })
         assertEquals(75.0, view.overallPercent, 0.001)
     }
+
+    @Test fun `percentages have one decimal, except 100`() {
+        assertEquals(listOf("0.0", "65.8", "75.0", "92.9", "99.9", "100"), listOf(0.0, 65.79, 75.0, 92.857, 99.9, 100.0).map { it.percentText() })
+    }
 }

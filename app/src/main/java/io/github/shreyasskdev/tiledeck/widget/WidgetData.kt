@@ -30,9 +30,6 @@ internal class DayView(val weekday: String, val date: String, val classes: List<
 
 internal class WidgetData(val total: TotalRow, val subjects: List<SubjectRow>, val lowest: SubjectRow?, val day: DayView)
 
-/** Rounded to the nearest whole number, like in the app. */
-internal fun Double.whole(): Long = Math.round(this)
-
 /** Null until the first sign-in. */
 internal fun loadWidgetData(context: Context): WidgetData? {
     val prefs = AttendancePrefs(context)

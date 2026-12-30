@@ -54,3 +54,6 @@ internal fun classesNeeded(present: Int, total: Int, percent: Int): Int {
 /** Largest n with present / (total + n) >= percent. */
 internal fun classesToSpare(present: Int, total: Int, percent: Int): Int =
     ((100 * present - percent * total) / percent).coerceAtLeast(0)
+
+/** How a percentage is written in the app and in every widget: 92.9, or 100 without decimals. */
+internal fun Double.percentText(): String = "%.1f".format(java.util.Locale.ENGLISH, this).removeSuffix("100.0").ifEmpty { "100" }
