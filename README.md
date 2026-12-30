@@ -1,83 +1,118 @@
-# TileDeck Widgets
+<h3 align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.webp"><img alt="TileDeck. Know before you skip. Three phones show the attendance calendar, the overview at 80.3%, and assignments and marks." src="docs/readme/hero-light.webp" width="100%"></picture>
+</h3>
 
-An unofficial Android app that signs in to your college's Etlab portal and shows
-your attendance and timetable in home-screen widgets. It refreshes them in the
-background. The app also has an attendance calendar, assignments and marks.
+<p align="center">
+  TileDeck is an Android client for Etlab, built because we were bored of the usual one.<br>
+  Attendance, classes, assignments and marks. Fast to open, easy to read.
+</p>
 
-It lists 74 colleges. On an iPhone, you can get the widgets with a
-[Scriptable script](#iphone-and-ipad).
+<p align="center">
+  <a href="https://github.com/shreyasskdev/tiledeck-widgets/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/button-dark.webp"><img alt="Download for Android" src="docs/readme/button-light.webp" width="300"></picture></a>
+</p>
 
-Not affiliated with Etlab, Etuwa Concepts, or any institution.
+<p align="center">
+  <sub>Android 8.0 or newer &nbsp;·&nbsp; 74 colleges &nbsp;·&nbsp; Free and open source &nbsp;·&nbsp; <a href="#iphone-and-ipad">On an iPhone?</a></sub>
+</p>
 
-## Screenshots
-<img width="300" alt="Screenshot" src="https://github.com/user-attachments/assets/564b6582-9fdc-4bd4-9ba1-2e9e28e4a8a6" />
+<br>
 
-<img width="250" alt="Overview: overall attendance and each subject" src="docs/screenshots/overview.jpg" /> <img width="250" alt="Calendar: attended and missed periods for each day" src="docs/screenshots/calendar.jpg" />
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/panel-skip-dark.webp"><img alt="Can I skip this one? A recording scrolls through subjects and taps one at 66%. It says: attend the next 14 classes in a row to get back to 75%." src="docs/readme/panel-skip-light.webp" width="100%"></picture>
 
-<img width="250" alt="Two medium attendance widgets with a ring for each subject" src="docs/screenshots/widgets-rings.jpg" /> <img width="250" alt="Large attendance widget with a bar for each subject" src="docs/screenshots/widgets-bars.jpg" /> <img width="250" alt="Large timetable widget with the day's classes" src="docs/screenshots/widgets-day.jpg" />
+### The maths is done
 
-The screenshots use sample data.
+93% in Computer Networks means you can skip 10. 66% in Microcontrollers means you should attend the next 14. TileDeck works this out for every subject, using cutoffs you choose. Duty leave counts as attended, and you can switch that off.
 
-## Install
-1. On a phone with Android 8.0 or newer, download the APK from the
-   [latest release](https://github.com/shreyasskdev/tiledeck-widgets/releases/latest).
-   If there are several, `arm64-v8a` is the one for most phones.
+<br>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/panel-calendar-dark.webp"><img alt="When did I miss that? A recording taps 16 December in the calendar and opens the list of that day’s periods, with present and absent marks and topics." src="docs/readme/panel-calendar-light.webp" width="100%"></picture>
+
+### Every period, on one page
+
+Filled dots are classes you attended, hollow ones are classes you missed. Tap a day to see which subjects they were and what was taught, so you know whose notes to borrow.
+
+<br>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/panel-widgets-dark.webp"><img alt="Or don’t open the app at all. Five TileDeck widgets: attendance bars, subject rings, a total ring, the next classes and the full day." src="docs/readme/panel-widgets-light.webp" width="100%"></picture>
+
+### Your home screen already knows
+
+Fifteen widgets in three sizes. They refresh in the background, so your next class and your attendance are there when you unlock your phone.
+
+<details>
+<summary>See all the widgets</summary>
+
+<br>
+
+- **Attendance:** Most urgent (small), Rings with advice, Rings and Subject list (medium), Subject bars (large)
+- **Timetable:** Up next (small), Next classes and Day grid (medium), Full day (large)
+- **Total:** Total ring, Total in color, Total and hours (all small)
+
+Those 12 follow your phone's light or dark theme. There are also three original widgets, for attendance, timetable and total, which take their colors from your wallpaper.
+
+Add them from the setup guide, or later from **Settings → Add widgets**. The attendance designs adjust to how many subjects you have. At their normal size, Subject list fits 8, Rings with advice 9, and Rings and Subject bars 10. Past that, they show the ones with the lowest attendance. Tap a widget to open the app.
+
+</details>
+
+<br>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/panel-work-dark.webp"><img alt="What’s due? How’d it go? A recording opens an assignment due today, then switches between two sessional exams." src="docs/readme/panel-work-light.webp" width="100%"></picture>
+
+### Deadlines and marks, together
+
+See what's due and open the question. Sessional, internal and module test marks are right below, so you don't have to remember which menu they were in.
+
+<br>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/panel-theme-dark.webp"><img alt="Your colors, or none. A recording switches the app between dark and light, and between wallpaper colors and black and white." src="docs/readme/panel-theme-light.webp" width="100%"></picture>
+
+### Dressed for your phone
+
+On Android 12 and newer, TileDeck picks up your wallpaper's colors. Turn that off and it goes black and white, and keeps green and red for the numbers that need them. Light and dark both work.
+
+<br>
+
+## Why we made it
+
+TileDeck started out of boredom. We were tired of signing in to a portal and digging through pages to find one number, then doing the maths ourselves.
+
+Checking your attendance shouldn't take longer than walking to class. So we made the app we wanted to open: it does the sums, remembers your timetable, and mostly stays out of the way.
+
+## Get TileDeck
+
+1. On a phone with Android 8.0 or newer, download the APK from the [latest release](https://github.com/shreyasskdev/tiledeck-widgets/releases/latest). For most phones that is the `arm64-v8a` one.
 2. Open it. Android may ask you to allow installs from your browser first.
-3. Follow the setup guide: add a widget, choose your college, then sign in with
-   your Etlab username and password. You can skip the guide and sign in later.
+3. Follow the setup guide: add a widget, choose your college, then sign in with your Etlab username and password. You can skip the guide and sign in later.
 
-The app checks GitHub for new versions and can download and install them.
+When there's a new version, TileDeck tells you and can download and install it.
 
-## In the app
-- **Overview**: attendance per subject, and how many classes you can skip or
-  must attend. Duty leave counts as attended unless you
-  turn that off.
-- **Calendar**: every period of the month, attended or missed
-- **Work**: assignments, plus sessional, internal and module test marks
-- **Customize**: your own short names for subjects, in the app and widgets
-- **Settings**: account, your name, attendance cutoffs, theme, wallpaper colors, refresh
-  interval and updates
+## Colleges
 
-Several of these ideas come from [Retlab](https://github.com/dcdunkan/retlab)
-(GPL-3.0).
+TileDeck lists **74 colleges** that use Etlab, taken from Etlab's own student site. We could only try real logins at LBSCEK. If yours doesn't work, [open an issue](https://github.com/shreyasskdev/tiledeck-widgets/issues) and name your college.
 
-## Widgets
-The three original widgets:
+Etlab doesn't say when classes start. TileDeck knows LBSCEK's timings; everywhere else, the timetable shows period numbers.
 
-- **Attendance**: per-subject and overall percentage
-- **Total percentage**: the overall number on its own
-- **Timetable**: today's classes, with present and absent marks
+## Privacy
 
-There are also 12 simpler designs in three sizes, which follow the phone's light
-or dark theme:
+Your login and last results are encrypted and kept on your phone. The login goes only to Etlab: your college's own server, or the one behind Etlab's newer student app if the first can't be reached or sends something unusable.
 
-- **Attendance**: Rings with advice, Rings, Subject list, Subject bars, Most urgent
-- **Timetable**: Up next, Next classes, Day grid, Full day
-- **Total**: Total ring, Total in color, Total and hours
-
-The setup guide shows them all with an **Add** button. Later, find them in
-**Settings → Add widgets**. The attendance designs adjust to how many subjects
-you have. At their normal size, Subject list fits 8, Rings with advice 9, and Rings
-and Subject bars 10. With more, they show the ones with the lowest attendance. Tapping a widget opens
-the app.
+The app has no ads and no analytics. Besides Etlab, it contacts GitHub to check for updates and to load the contributor list. It asks for three permissions: internet, network state, and installing its own updates.
 
 ## iPhone and iPad
-There is no iOS app. [`ios/TileDeck.js`](ios/TileDeck.js) shows your attendance
-and timetable in widgets through
-[Scriptable](https://apps.apple.com/app/scriptable/id1405459188), a free App
-Store app that runs small scripts.
+
+There is no iPhone app, but [`ios/TileDeck.js`](ios/TileDeck.js) shows the same attendance and timetable in widgets. It runs in [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), a free App Store app for small scripts. We haven't tried it on a real iPhone yet, so tell us how it goes.
+
+<details>
+<summary>Set it up</summary>
 
 1. Install Scriptable.
-2. Open [`ios/TileDeck.js`](ios/TileDeck.js) on your iPhone and copy the whole
-   file.
+2. Open [`ios/TileDeck.js`](ios/TileDeck.js) on your iPhone and copy the whole file.
 3. In Scriptable, tap **+**, paste, and name the script **TileDeck**.
 4. Run it, choose your college and sign in with your Etlab username and password.
-5. Hold an empty spot on the Home Screen, tap **Edit → Add Widget →
-   Scriptable**, and pick a size.
+5. Hold an empty spot on the Home Screen, tap **Edit → Add Widget → Scriptable**, and pick a size.
 6. Hold the new widget, tap **Edit Widget**, and set **Script** to **TileDeck**.
 
-**Parameter**, on the same screen, picks the design. Leave it empty for the first
-one in each row:
+**Parameter**, on the same screen, picks the design. Leave it empty for the first one in each row:
 
 | Size | Parameter |
 |---|---|
@@ -85,48 +120,29 @@ one in each row:
 | Medium | `rings`, `list`, `day` |
 | Large | `bars`, `day` |
 
-Your login stays in the device's keychain and goes only to your college's Etlab.
-iOS decides when widgets refresh; the script asks for every 30 minutes. To get a
-newer version, paste the file again. You stay signed in. Duty leave counts as
-attended; to change that, set `DUTY_LEAVE` to `false` at the top of the script.
+Your login stays in the device's keychain and goes only to your college's Etlab. iOS decides when widgets refresh; the script asks for every 30 minutes. To get a newer version, paste the file again. You stay signed in. Duty leave counts as attended; to change that, set `DUTY_LEAVE` to `false` at the top of the script.
 
-## How it works
-- **Sign-in and data**: the app talks to your college's Etlab API directly. If
-  that is unreachable or sends something unusable, it tries the API of Etlab's
-  newer student app.
-- **Storage**: your login and the last results are encrypted and kept on the
-  phone. Your login is sent only to Etlab.
-- **Refresh**: a background job fetches new data every hour. You can change that
-  to 2, 4, 12 or 24 hours in Settings, or refresh in the app at any time.
+</details>
 
-## Colleges
-The list is in `data/College.kt` and comes from Etlab's own student site. To add
-one, copy its id from `api2.students.etlab.app/api/v1/institutes` and check
-whether its address ends in `etlab.in` or `etlab.app`.
+## Under the hood
 
-Etlab doesn't say when classes start. The timetable widget knows LBSCEK's times;
-for other colleges it shows period numbers instead.
+- **Sign-in and data:** the app talks to your college's Etlab API directly. If that is unreachable or sends something unusable, it tries the API of Etlab's newer student app.
+- **Refresh:** a background job fetches new data every hour. You can change that to 2, 4, 12 or 24 hours in Settings, or refresh in the app at any time. After three failed logins it stops until you sign in again, so an old password isn't sent over and over.
+- **Built with** Kotlin, Jetpack Compose and Material 3, Glance for the widgets, WorkManager for the background job, and Retrofit with OkHttp for the network.
 
-## Todo
-Planned tile types (implementation would follow the same pattern: a Glance
-widget + a matching data source in the repository layer):
+<details>
+<summary>Build it yourself</summary>
 
-- [ ] **Marks** — internal / series exam marks
-- [ ] **Overview** — a compact combined tile
+<br>
 
-## Build it yourself
-Open the folder in a recent **Android Studio** (the project uses Android Gradle
-Plugin 9.4), let it sync, and run the app on a device or emulator with
-Android 8.0 or newer. The first sync downloads the dependencies.
+Open the folder in a recent **Android Studio** (the project uses Android Gradle Plugin 9.4), let it sync, and run the app on a device or emulator with Android 8.0 or newer. The first sync downloads the dependencies.
 
-Every pull request runs the unit tests and a release build. To run the same
-checks yourself with JDK 21:
+Every pull request runs the unit tests and a release build. To run the same checks yourself with JDK 21:
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleRelease
 ```
 
-## Project layout
 ```
 app/src/main/java/.../
   data/     Etlab APIs, college list, encrypted storage, update check
@@ -137,11 +153,20 @@ ios/        Scriptable script for iPhone and iPad
 licenses/   Font licenses (Google Sans Flex and Inter)
 ```
 
-## Naming note
-The project is **TileDeck Widgets** and the app is called **TileDeck** on the
-phone. Etlab is referenced only as a compatibility target — never in the app
-title, package name, or launcher label — to avoid trademark issues on the Play Store.
+</details>
 
-## License
-[GPL-3.0](LICENSE). The bundled fonts have their own licenses in
-[`licenses/`](licenses).
+## Help out
+
+Bug reports and pull requests are welcome. Keep a pull request to one change, and run the checks above before you send it.
+
+Two widgets are still on the list: one for **marks**, and a small **overview** that combines everything. Both would follow the same pattern as the others, a Glance widget plus a data source in the repository layer.
+
+**Missing a college?** The list is in `data/College.kt`. Copy the college's id from `api2.students.etlab.app/api/v1/institutes` and check whether its address ends in `etlab.in` or `etlab.app`.
+
+## Credits
+
+Made by [shreyasskdev](https://github.com/shreyasskdev), who started it, [idklevi](https://github.com/idklevi) and [Nivedck](https://github.com/Nivedck). Several ideas come from [Retlab](https://github.com/dcdunkan/retlab) (GPL-3.0), another Etlab client worth a look.
+
+[GPL-3.0](LICENSE). The bundled fonts have their own licenses in [`licenses/`](licenses).
+
+<sub>TileDeck is an unofficial client. It is not affiliated with Etlab, Etuwa Concepts, or any institution. The project is called **TileDeck Widgets** and the app is **TileDeck**. Etlab is named here only to say what the app works with, and never in the app's title, package name or launcher label. Every screenshot and recording is the real app, filled with sample data.</sub>
