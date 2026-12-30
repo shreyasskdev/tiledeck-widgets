@@ -15,15 +15,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 
 /**
- * Creates a [Font] from the chosen [AppFont] with specific variable font axes:
- * - weight ('wght'): 100..[AppFont.maxWeight]
+ * Creates a Google Sans Flex [Font] with specific variable font axes:
+ * - weight ('wght'): 100..1000
  * - rond ('ROND'): 0..100 (corner roundness)
- * - grad ('GRAD'): font grade; neither bundled font has it
+ * - grad ('GRAD'): font grade; this font has none, so it changes nothing
  * - opsz ('opsz'): 8..48 (optical size)
  * - wdth ('wdth'): 75..120 (font width / expansion)
  * - slnt ('slnt'): -10..0 (slant / italic)
@@ -36,12 +35,11 @@ fun flexFont(
     opsz: Float = 16f,
     wdth: Float = 100f,
     slnt: Float = 0f,
-    font: AppFont = appFont,
 ) = Font(
-    resId = font.resId,
+    resId = R.font.google_sans_flex,
     weight = weight,
     variationSettings = FontVariation.Settings(
-        FontVariation.weight(weight.weight.coerceIn(100, font.maxWeight)),
+        FontVariation.weight(weight.weight.coerceIn(100, 1000)),
         FontVariation.Setting("ROND", rond.coerceIn(0f, 100f)),
         FontVariation.Setting("GRAD", grad.coerceIn(-200f, 150f)),
         FontVariation.Setting("opsz", opsz.coerceIn(6f, 144f)),
@@ -50,9 +48,9 @@ fun flexFont(
     )
 )
 
-/** Every weight of [font]. */
-private fun fontFamily(font: AppFont, opsz: Float = 16f) = FontFamily(
-    (100..900 step 100).map { flexFont(FontWeight(it), opsz = opsz, font = font) }
+/** Every weight of the app's font. */
+private fun appFontFamily() = FontFamily(
+    (100..900 step 100).map { flexFont(FontWeight(it)) }
 )
 
 /** Generates a dynamic [FontFamily]; see [flexFont] for the axes. */
@@ -63,8 +61,7 @@ fun flexFontFamily(
     opsz: Float = 16f,
     wdth: Float = 100f,
     slnt: Float = 0f,
-    font: AppFont = appFont,
-): FontFamily = FontFamily(flexFont(FontWeight(weight.coerceIn(100, 1000)), rond, grad, opsz, wdth, slnt, font))
+): FontFamily = FontFamily(flexFont(FontWeight(weight.coerceIn(100, 1000)), rond, grad, opsz, wdth, slnt))
 
 /**
  * Remembers a dynamic [FontFamily] with quantized values for smooth composition.
@@ -78,16 +75,15 @@ fun rememberFlexFontFamily(
     wdth: Float = 100f,
     slnt: Float = 0f,
 ): FontFamily {
-    val font = appFont
-    val qWeight = weight.coerceIn(100, font.maxWeight)
+    val qWeight = weight.coerceIn(100, 1000)
     val qRond = (rond.coerceIn(0f, 100f) * 2f).toInt() / 2f
     val qGrad = (grad.coerceIn(-200f, 150f) * 2f).toInt() / 2f
     val qOpsz = (opsz.coerceIn(6f, 144f) * 2f).toInt() / 2f
     val qWdth = (wdth.coerceIn(25f, 150f) * 2f).toInt() / 2f
     val qSlnt = (slnt.coerceIn(-10f, 0f) * 2f).toInt() / 2f
 
-    return remember(font, qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt) {
-        flexFontFamily(qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt, font)
+    return remember(qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt) {
+        flexFontFamily(qWeight, qRond, qGrad, qOpsz, qWdth, qSlnt)
     }
 }
 
@@ -110,11 +106,8 @@ fun FlexText(
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
-    /** A percentage, count or mark, set in Geist Mono when the font is Geist. */
-    number: Boolean = false,
 ) {
-    val mono = number && appFont == AppFont.Geist
-    val fontFamily = if (mono) rememberNumberFamily(weight) else rememberFlexFontFamily(
+    val fontFamily = rememberFlexFontFamily(
         weight = weight,
         rond = rond,
         grad = grad,
@@ -126,14 +119,7 @@ fun FlexText(
     Text(
         text = text,
         modifier = modifier,
-        style = style.copy(
-            fontFamily = fontFamily,
-            letterSpacing = when {
-                !mono -> style.letterSpacing
-                style.fontSize.value >= DISPLAY_SIZE_SP -> (-0.07).em
-                else -> (-0.05).em
-            },
-        ),
+        style = style.copy(fontFamily = fontFamily),
         color = color,
         textAlign = textAlign,
         overflow = overflow,
@@ -142,32 +128,15 @@ fun FlexText(
     )
 }
 
-@OptIn(ExperimentalTextApi::class)
-@Composable
-private fun rememberNumberFamily(weight: Int): FontFamily = remember(weight) {
-    FontFamily(Font(R.font.geist_mono, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight))))
-}
-
 private val base = Typography()
 
-/** Geist's large sizes from here up are set tighter. */
-private const val DISPLAY_SIZE_SP = 28f
-private const val TITLE_SIZE_SP = 19f
-
 /** With [hyphenate], a word too long for its line breaks between syllables, for large text. */
-fun appTypography(font: AppFont, hyphenate: Boolean): Typography {
-    val family = fontFamily(font)
+fun appTypography(hyphenate: Boolean): Typography {
+    val family = appFontFamily()
 
     fun TextStyle.inAppFont(): TextStyle = copy(
         fontFamily = family,
         hyphens = if (hyphenate) Hyphens.Auto else Hyphens.None,
-        // Material's spacing is tuned for Roboto; Geist is already spaced for reading sizes.
-        letterSpacing = when {
-            font != AppFont.Geist -> letterSpacing
-            fontSize.value >= DISPLAY_SIZE_SP -> (-0.035).em
-            fontSize.value >= TITLE_SIZE_SP -> (-0.02).em
-            else -> 0.em
-        },
     )
 
     return Typography(

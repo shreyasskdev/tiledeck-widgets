@@ -120,7 +120,6 @@ fun AttendanceTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val font = appFont
     val largeText = LocalDensity.current.fontScale > 1.3f
 
     val colorScheme = when {
@@ -132,7 +131,7 @@ fun AttendanceTheme(
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        typography = remember(font, largeText) { appTypography(font, hyphenate = largeText) },
+        typography = remember(largeText) { appTypography(hyphenate = largeText) },
         shapes = AppShapes,
         content = content,
     )

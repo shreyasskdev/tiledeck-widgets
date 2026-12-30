@@ -35,7 +35,7 @@ The app checks GitHub for new versions and can download and install them.
 - **Calendar**: every period of the month, attended or missed
 - **Work**: assignments, plus sessional, internal and module test marks
 - **Customize**: your own short names for subjects, in the app and widgets
-- **Settings**: account, your name, attendance cutoffs, font, theme, refresh
+- **Settings**: account, your name, attendance cutoffs, theme, wallpaper colors, refresh
   interval and updates
 
 Several of these ideas come from [Retlab](https://github.com/dcdunkan/retlab)
