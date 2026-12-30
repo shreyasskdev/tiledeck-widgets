@@ -14,7 +14,7 @@ import java.time.LocalDate
 
 /**
  * Talks to Etlab's own mobile-app JSON API (the same one the official
- * Android app uses), at [ETLAB_BASE_URL]. This is a *much* more reliable
+ * Android app uses), at the [college]'s own address. This is a *much* more reliable
  * foundation than scraping the web HTML: it's the real backend contract,
  * gives full subject names directly, and needs no session cookies -- just
  * a bearer token from /app/login.
@@ -23,13 +23,17 @@ import java.time.LocalDate
  * open-source `retlab` project (github.com/dcdunkan/retlab /
  * github.com/dcdunkan/retlab-generate).
  */
-class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : EtlabSource {
+class EtlabRepository(
+    private val college: College,
+    private val baseClient: OkHttpClient = OkHttpClient(),
+) : EtlabSource {
 
     data class FetchResult(val attendance: AttendanceResult, val timetable: TimetableResult? = null)
     private data class StudentProfile(val semesterId: String)
     private data class Login(val accessToken: String, val semesterId: String)
 
     private class Session(
+        val collegeId: String,
         val username: String,
         val password: String,
         val accessToken: String,
@@ -54,7 +58,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
                 val attendance = fetchAttendanceBySubject(accessToken, semesterId.orEmpty())
                 FetchResult(attendance, timetable.await()?.withMarks(today, marks.await()))
             }
-            if (semesterId != null) session = Session(username, password, accessToken, semesterId)
+            if (semesterId != null) session = Session(college.id, username, password, accessToken, semesterId)
             result
         }
 
@@ -125,7 +129,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
      */
     private suspend fun <T> withSession(username: String, password: String, block: suspend (Session) -> T): T =
         withContext(Dispatchers.IO) {
-            session?.takeIf { it.username == username && it.password == password }?.let { known ->
+            session?.takeIf { it.collegeId == college.id && it.username == username && it.password == password }?.let { known ->
                 try {
                     return@withContext block(known)
                 } catch (e: SessionExpiredException) {
@@ -133,7 +137,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
                 }
             }
             val login = login(username, password)
-            val fresh = Session(username, password, login.accessToken, currentSemester(login))
+            val fresh = Session(college.id, username, password, login.accessToken, currentSemester(login))
             session = fresh
             block(fresh)
         }
@@ -160,7 +164,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
 
     private fun post(endpoint: String, accessToken: String, payload: JSONObject): String {
         val request = Request.Builder()
-            .url("$ETLAB_BASE_URL/androidapp/app/$endpoint")
+            .url("${college.baseUrl}/androidapp/app/$endpoint")
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer $accessToken")
@@ -180,8 +184,8 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
             .toString()
 
         val request = Request.Builder()
-            //.url("$ETLAB_BASE_URL/app/login")
-            .url("$ETLAB_BASE_URL/androidapp/app/login")
+            //.url("${college.baseUrl}/app/login")
+            .url("${college.baseUrl}/androidapp/app/login")
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Content-Type", "application/json")
             .post(payload.toRequestBody(jsonMediaType))
@@ -214,7 +218,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
 
     private fun fetchProfile(accessToken: String): StudentProfile {
         val request = Request.Builder()
-            .url("$ETLAB_BASE_URL/androidapp/app/profile")
+            .url("${college.baseUrl}/androidapp/app/profile")
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer $accessToken")
@@ -238,8 +242,8 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
         val payload = JSONObject().put("sem_id", semesterId).toString()
 
         val request = Request.Builder()
-            //.url("$ETLAB_BASE_URL/app/attendancebysubject")
-            .url("$ETLAB_BASE_URL/androidapp/app/attendancebysubject")
+            //.url("${college.baseUrl}/app/attendancebysubject")
+            .url("${college.baseUrl}/androidapp/app/attendancebysubject")
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer $accessToken")
@@ -318,7 +322,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
         val payload = JSONObject().toString()
 
         val request = Request.Builder()
-            .url("$ETLAB_BASE_URL/androidapp/app/timetable")
+            .url("${college.baseUrl}/androidapp/app/timetable")
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer $accessToken")
@@ -376,7 +380,7 @@ class EtlabRepository(private val baseClient: OkHttpClient = OkHttpClient()) : E
             .toString()
 
         val request = Request.Builder()
-            .url("$ETLAB_BASE_URL/androidapp/app/attendancebydaydate")
+            .url("${college.baseUrl}/androidapp/app/attendancebydaydate")
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer $accessToken")

@@ -74,6 +74,8 @@ internal fun OverviewTab(
     includeDutyLeave: Boolean?,
     onIncludeDutyLeaveChange: (Boolean) -> Unit,
     onRefresh: () -> Unit,
+    /** The sign-in form while nobody is signed in, otherwise null. */
+    signInCard: (@Composable () -> Unit)?,
 ) {
     val subjects = result?.subjects.orEmpty()
     val hasSubjects = result != null && subjects.isNotEmpty()
@@ -84,6 +86,11 @@ internal fun OverviewTab(
         contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 108.dp + navBarBottom),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        if (signInCard != null) {
+            item { signInCard() }
+            return@LazyColumn
+        }
+
         item {
             HeroAttendanceCard(
                 result = result,
@@ -540,7 +547,7 @@ private fun EmptyState() {
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Open the Settings tab and save your Etlab credentials to fetch your attendance.",
+            text = "Etlab hasn't listed any subjects for you. Refresh to check again.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

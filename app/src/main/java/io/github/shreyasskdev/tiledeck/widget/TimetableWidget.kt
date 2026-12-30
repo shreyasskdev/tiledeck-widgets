@@ -59,6 +59,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
+import io.github.shreyasskdev.tiledeck.data.LBSCEK
 import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
 import io.github.shreyasskdev.tiledeck.data.TimetableDayResult
 import io.github.shreyasskdev.tiledeck.data.TimetableResult
@@ -73,7 +74,8 @@ import java.util.Locale
 
 val TIMETABLE_WIDGET_UPDATE_KEY = longPreferencesKey("timetable_widget_update_timestamp")
 
-// LBSCEK standard period start times (hour index 1–6 → hour, minute)
+// LBSCEK standard period start times (hour index 1–6 → hour, minute).
+// Etlab doesn't say when classes start, so other colleges get no clock times.
 private val PERIOD_START_TIMES = mapOf(
     1 to Pair(9, 30),
     2 to Pair(10, 30),
@@ -143,11 +145,12 @@ class TimetableWidget : GlanceAppWidget() {
             val attendanceResult = prefs.getLastResultForDisplay()
             val attendanceSubjects = attendanceResult?.subjects.orEmpty()
             val overallPercent = attendanceResult?.overallPercent
-            val hasCredentials = prefs.hasCredentials()
+            val account = prefs.getAccount()
+            val knowsTimes = account?.college == LBSCEK
             appFont = AppFont.from(prefs.getFont())
 
             GlanceTheme {
-                WidgetContent(hasCredentials, timetable, subjectNameOverrides, useCustomNames, attendanceSubjects, overallPercent, prefs.getCutoffs().safe)
+                WidgetContent(account != null, knowsTimes, timetable, subjectNameOverrides, useCustomNames, attendanceSubjects, overallPercent, prefs.getCutoffs().safe)
             }
         }
     }
@@ -155,6 +158,7 @@ class TimetableWidget : GlanceAppWidget() {
     @Composable
     private fun WidgetContent(
         hasCredentials: Boolean,
+        knowsTimes: Boolean,
         timetable: TimetableResult?,
         subjectNameOverrides: Map<String, String>,
         useCustomNames: Boolean,
@@ -197,7 +201,7 @@ class TimetableWidget : GlanceAppWidget() {
             } else if (todaySchedule == null || todaySchedule.subjects.isEmpty()) {
                 CenteredMessage(stretched, headerText, "Timetable unavailable", openApp)
             } else {
-                val pills = buildPills(todaySchedule, subjectNameOverrides, useCustomNames, attendanceSubjects)
+                val pills = buildPills(todaySchedule, knowsTimes, subjectNameOverrides, useCustomNames, attendanceSubjects)
                 val branch = branchBadgeLabel(timetable)
                 if (stretched) {
                     StretchLayout(pills, openApp)
@@ -214,6 +218,7 @@ class TimetableWidget : GlanceAppWidget() {
 
     private fun buildPills(
         schedule: TimetableDayResult,
+        knowsTimes: Boolean,
         overrides: Map<String, String>,
         useCustomNames: Boolean,
         attendanceSubjects: List<SubjectAttendance>
@@ -222,17 +227,21 @@ class TimetableWidget : GlanceAppWidget() {
         val nowHour = now.hour
         val nowMinute = now.minute
 
-        // Always exactly 6 periods (hour 7 is intentionally excluded), even if
-        // the API omits an hour.
-        val base = (1..6).map { hour ->
+        // LBSCEK always gets exactly 6 periods (hour 7 is intentionally excluded), even if
+        // the API omits an hour. Other colleges can have up to 8.
+        val lastPeriod =
+            if (knowsTimes) 6
+            else schedule.subjects.filter { it.subject.isNotBlank() }.maxOfOrNull { it.hour }.let { (it ?: 6).coerceIn(6, 8) }
+        val base = (1..lastPeriod).map { hour ->
             val subject = schedule.subjects.firstOrNull { it.hour == hour }
                 ?: TimetableSubjectResult(hour, "")
             val shortName = resolveShortName(subject.subject, overrides, useCustomNames, attendanceSubjects)
             val freeKey = normalizeKey(shortName)
             val isFree = shortName.isBlank() || freeKey == "FREE" || freeKey.startsWith("FREEPERIOD")
-            val started = hasStartedPeriod(hour, nowHour, nowMinute)
-            val current = isCurrentPeriod(hour, nowHour, nowMinute)
             val status = subject.attendanceStatus
+            // Without clock times, only a marked period is known to have started.
+            val started = if (knowsTimes) hasStartedPeriod(hour, nowHour, nowMinute) else !status.isNullOrBlank()
+            val current = knowsTimes && isCurrentPeriod(hour, nowHour, nowMinute)
 
             val state = when {
                 isFree -> PeriodState.Free
@@ -243,16 +252,16 @@ class TimetableWidget : GlanceAppWidget() {
                 else -> PeriodState.Upcoming
             }
 
-            val timeStr = PERIOD_START_TIMES[hour]?.let { (h, m) ->
+            val timeStr = PERIOD_START_TIMES[hour]?.takeIf { knowsTimes }?.let { (h, m) ->
                 "%d:%02d".format(if (h > 12) h - 12 else h, m)
-            } ?: ""
+            } ?: "P$hour"
 
             PillSpec(if (isFree) "FREE" else shortName, timeStr, state)
         }
 
         // Between periods / lunch nothing is "current", so the highlight would vanish.
         // Mark the next upcoming class as NEXT instead.
-        if (base.none { it.state == PeriodState.Current }) {
+        if (knowsTimes && base.none { it.state == PeriodState.Current }) {
             val nextIdx = base.indexOfFirst { it.state == PeriodState.Upcoming }
             if (nextIdx >= 0) {
                 return base.toMutableList().also { it[nextIdx] = it[nextIdx].copy(state = PeriodState.Next) }
@@ -775,7 +784,7 @@ private fun BloomLayout(
         Spacer(modifier = GlanceModifier.width(7.dp))
 
         Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-            val rows = pills.chunked(3)
+            val rows = pills.chunked((pills.size + 1) / 2)
             rows.forEachIndexed { rowIndex, rowPills ->
                 Row(
                     modifier = GlanceModifier

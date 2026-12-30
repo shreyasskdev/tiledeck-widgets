@@ -24,6 +24,7 @@ class EtlabRepositoryTest {
     private val requests = CopyOnWriteArrayList<Pair<String, String>>()
 
     private fun repository(login: String, answer: (endpoint: String, token: String) -> String? = { _, _ -> null }) = EtlabRepository(
+        LBSCEK,
         OkHttpClient.Builder().addInterceptor { chain ->
             val endpoint = chain.request().url.pathSegments.last()
             requests += endpoint to Buffer().also { chain.request().body?.writeTo(it) }.readUtf8()
