@@ -51,6 +51,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
@@ -279,10 +280,10 @@ class AttendanceWidget : GlanceAppWidget() {
 
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        "%.0f".format(overallPercent),
+                        overallPercent.percentText(),
                         style = TextStyle(
                             color = labelColorProvider,
-                            fontSize = 32.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif
                         )
@@ -291,7 +292,7 @@ class AttendanceWidget : GlanceAppWidget() {
                         "%",
                         style = TextStyle(
                             color = labelColorProvider,
-                            fontSize = 16.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Serif
                         )
@@ -379,7 +380,7 @@ class AttendanceWidget : GlanceAppWidget() {
                     imageProvider = ImageProvider(backgroundDrawable),
                     colorFilter = ColorFilter.tint(background)
                 )
-                .padding(horizontal = 10.dp)
+                .padding(horizontal = 8.dp)
                 .clickable(
                     actionStartActivity(
                         Intent(context, MainActivity::class.java)
@@ -410,12 +411,12 @@ class AttendanceWidget : GlanceAppWidget() {
                         maxLines = 3,
                     )
                 }
-                Spacer(modifier = GlanceModifier.width(4.dp))
+                Spacer(modifier = GlanceModifier.width(2.dp))
                 Text(
-                    "%.0f".format(subject.percent),
+                    subject.percent.percentText(),
                     style = TextStyle(
                         color = onBackground,
-                        fontSize = 20.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Normal,
                         fontFamily = FontFamily.Serif,
                         fontStyle = FontStyle.Italic

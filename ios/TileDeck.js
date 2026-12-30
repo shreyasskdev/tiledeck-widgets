@@ -346,7 +346,8 @@ function mark(parent, item) {
 
 // ───────────────────────────── Designs ─────────────────────────────
 
-const oneDecimal = n => `${n.toFixed(1)}%`
+// One decimal, like the Android app: 92.9, or 100 without decimals.
+const percentText = n => n.toFixed(1).replace("100.0", "100")
 
 const DESIGNS = {
   small: {
@@ -356,7 +357,7 @@ const DESIGNS = {
       const line = row(w)
       line.addSpacer()
       const inside = column(ring(line, data.percent, tone(all), 122, 13))
-      for (const [value, size, color, weight] of [[data.percent.toFixed(1), 28, INK, "semibold"], [isLow(all) ? "Low" : "percent", 11, isLow(all) ? RED_TEXT : DIM, "regular"]]) {
+      for (const [value, size, color, weight] of [[percentText(data.percent), 28, INK, "semibold"], [isLow(all) ? "Low" : "percent", 11, isLow(all) ? RED_TEXT : DIM, "regular"]]) {
         const centred = inside.addStack()
         centred.addSpacer()
         text(centred, value, size, color, weight)
@@ -378,7 +379,7 @@ const DESIGNS = {
       text(w, isLow(lowest) ? "Needs classes" : "Lowest subject", 13, textTone(lowest), "semibold")
       w.addSpacer()
       text(w, lowest.name, 16, INK, "semibold").lineLimit = 2
-      text(w, `${Math.round(lowest.percent)}%`, 40, INK, "light")
+      text(w, `${percentText(lowest.percent)}%`, 40, INK, "light")
       text(w, longAdvice(lowest), 12, DIM)
     },
   },
@@ -392,7 +393,7 @@ const DESIGNS = {
         for (const s of list.slice(i, i + 3)) {
           const item = row(line, 6)
           item.size = new Size(cell, height)
-          text(ring(item, s.percent, tone(s), size, size / 8), Math.round(s.percent), size > 32 ? 13 : 11, INK, "semibold")
+          text(ring(item, s.percent, tone(s), size, size / 8), percentText(s.percent), size > 32 ? 12 : 10, INK, "semibold")
           const words = column(item, 1)
           text(words, shortName(s.name, s.code), name, INK, "semibold")
           text(words, advice(s), 11, DIM)
@@ -410,7 +411,7 @@ const DESIGNS = {
         text(line, s.name, size, INK, "medium")
         line.addSpacer()
         text(line, advice(s), 11, DIM)
-        text(line, `${Math.round(s.percent)}%`, size, textTone(s), "semibold")
+        text(line, `${percentText(s.percent)}%`, size, textTone(s), "semibold")
       }
       w.addSpacer()
     },
@@ -434,7 +435,7 @@ const DESIGNS = {
       const top = row(w)
       const words = column(top)
       text(words, isLow(all) ? "Low attendance" : "Attendance", 13, isLow(all) ? RED_TEXT : DIM, "semibold")
-      text(words, oneDecimal(data.percent), 44, INK, "light")
+      text(words, `${percentText(data.percent)}%`, 44, INK, "light")
       top.addSpacer()
       ring(top, data.percent, tone(all), 58, 8)
       // With many subjects the advice moves up, next to the percentage.
@@ -445,7 +446,7 @@ const DESIGNS = {
         text(line, s.name, size, INK, "medium")
         line.addSpacer()
         if (compact) text(line, advice(s), 11, DIM)
-        text(line, `${Math.round(s.percent)}%`, size, INK, "semibold")
+        text(line, `${percentText(s.percent)}%`, size, INK, "semibold")
         w.addSpacer(list.length > 8 ? 2 : 4)
         const below = row(w)
         if (compact) {
@@ -548,7 +549,7 @@ async function signIn() {
     const data = await fetchAll(signedIn)
     saveAccount(signedIn)
     files.writeString(CACHE, JSON.stringify(data))
-    await say(`Signed in: ${oneDecimal(data.percent)}`, "Now add a Scriptable widget to your Home Screen, hold it, tap Edit Widget and set Script to TileDeck.")
+    await say(`Signed in: ${percentText(data.percent)}%`, "Now add a Scriptable widget to your Home Screen, hold it, tap Edit Widget and set Script to TileDeck.")
     return true
   } catch (error) {
     await say("Couldn't sign in", error instanceof Expired ? "Etlab ended the session. Try again." : error.message)
@@ -572,7 +573,7 @@ async function menu() {
     }
     add("Refresh now", async () => {
       const { data, message, stale } = await load(true)
-      await say(message || (stale ? "Couldn't reach Etlab" : `Updated: ${oneDecimal(data.percent)}`), stale ? "Your widgets keep showing the last numbers." : null)
+      await say(message || (stale ? "Couldn't reach Etlab" : `Updated: ${percentText(data.percent)}%`), stale ? "Your widgets keep showing the last numbers." : null)
     })
     add("Change account", signIn)
     alert.addDestructiveAction("Sign out")

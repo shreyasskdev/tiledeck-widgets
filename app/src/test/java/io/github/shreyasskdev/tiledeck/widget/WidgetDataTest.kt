@@ -22,12 +22,6 @@ class WidgetDataTest {
         assertEquals((1..6).map { "S$it" }, lowestSubjects(seven, 6).map { it.name })
     }
 
-    @Test fun `percentages are rounded like in the app`() {
-        for (percent in listOf(0.0, 65.79, 74.4, 74.5, 92.86, 99.5, 100.0)) {
-            assertEquals("%.0f".format(percent), "${percent.whole()}")
-        }
-    }
-
     @Test fun `names in capitals become readable`() {
         assertEquals("Design and Analysis of Algorithms", readableName("DESIGN AND ANALYSIS OF ALGORITHMS"))
         assertEquals("Mathematics III", readableName(" MATHEMATICS  III "))

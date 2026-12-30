@@ -47,9 +47,9 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.unit.ColorProvider
+import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.ui.MainActivity
-import java.util.Locale
 
 private val UPDATED_KEY = longPreferencesKey("styled_widget_updated")
 
@@ -174,7 +174,7 @@ private fun Frame.Rings(data: WidgetData) {
     Column(GlanceModifier.fillMaxSize()) {
         // Red alone shouldn't be the only sign of a problem.
         val low = data.subjects.count { it.tone == Tone.Low }
-        TitleRow("Attendance", data.total.percent.oneDecimal() + if (low > 0) "  •  $low low" else "")
+        TitleRow("Attendance", "${data.total.percent.percentText()}%" + if (low > 0) "  •  $low low" else "")
         rows.forEach { row ->
             Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                 row.forEach { subject ->
@@ -224,11 +224,11 @@ private fun Frame.SubjectList(data: WidgetData) {
         subjects.forEachIndexed { index, subject ->
             ListItem(index) {
                 Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Label(subject.name, size, Ink, 500, maxWidth = inner - 112f)
+                    Label(subject.name, size, Ink, 500, maxWidth = inner - 118f)
                     Spacer(GlanceModifier.defaultWeight())
                     Label(subject.advice, 11f, Dim, maxWidth = 66f)
-                    Box(GlanceModifier.width(44.u), contentAlignment = Alignment.CenterEnd) {
-                        Label("${subject.percent.whole()}%", size, subject.tone.textColor, 650)
+                    Box(GlanceModifier.width(50.u), contentAlignment = Alignment.CenterEnd) {
+                        Label("${subject.percent.percentText()}%", size, subject.tone.textColor, 650)
                     }
                 }
             }
@@ -247,7 +247,7 @@ private fun Frame.SubjectBars(data: WidgetData) {
             Column {
                 Label("Attendance", 13f, Dim, 650)
                 Gap(6f)
-                Label(data.total.percent.oneDecimal(), 44f, Ink, 300)
+                Label("${data.total.percent.percentText()}%", 44f, Ink, 300)
             }
             Spacer(GlanceModifier.defaultWeight())
             Ring(58f, 8f, data.total.percent, data.total.tone.color)
@@ -257,11 +257,11 @@ private fun Frame.SubjectBars(data: WidgetData) {
             subjects.forEachIndexed { index, subject ->
                 ListItem(index) {
                     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Label(subject.name, 13.5f, Ink, 500, maxWidth = inner - if (compact) 112f else 50f)
+                        Label(subject.name, 13.5f, Ink, 500, maxWidth = inner - if (compact) 118f else 56f)
                         Spacer(GlanceModifier.defaultWeight())
                         if (compact) Label(subject.advice, 11f, Dim, maxWidth = 62f)
-                        Box(GlanceModifier.width(44.u), contentAlignment = Alignment.CenterEnd) {
-                            Label("${subject.percent.whole()}%", 13.5f, Ink, 650)
+                        Box(GlanceModifier.width(50.u), contentAlignment = Alignment.CenterEnd) {
+                            Label("${subject.percent.percentText()}%", 13.5f, Ink, 650)
                         }
                     }
                     Gap(if (compact) 3f else 5f)
@@ -289,7 +289,7 @@ private fun Frame.MostUrgent(data: WidgetData) {
         Spacer(GlanceModifier.defaultWeight())
         Label(subject.name, 16f, Ink, 650, maxWidth = inner, lines = 2)
         Gap(5f)
-        Label("${subject.percent.whole()}%", 40f, Ink, 300)
+        Label("${subject.percent.percentText()}%", 40f, Ink, 300)
         Gap(7f)
         Label(subject.longAdvice, 12f, Dim, maxWidth = inner)
     }
@@ -301,7 +301,7 @@ private fun Frame.MostUrgent(data: WidgetData) {
 private fun Frame.TotalRing(total: TotalRow) {
     Ring(minOf(inner, height - 2 * PADDING), 15f, total.percent, total.tone.color) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Label("%.1f".format(Locale.ENGLISH, total.percent), 30f, Ink, 650)
+            Label(total.percent.percentText(), 30f, Ink, 650)
             Gap(3f)
             Label(if (total.tone == Tone.Low) "Low" else "percent", 11f, if (total.tone == Tone.Low) RedText else Dim, if (total.tone == Tone.Low) 650 else 400)
         }
@@ -313,7 +313,7 @@ private fun Frame.TotalColor(total: TotalRow) {
     Column(GlanceModifier.fillMaxSize()) {
         Label("Attendance", 15f, White, 650)
         Gap(7f)
-        Label(total.percent.oneDecimal(), 44f, White, 300, maxWidth = inner)
+        Label("${total.percent.percentText()}%", 44f, White, 300, maxWidth = inner)
         Spacer(GlanceModifier.defaultWeight())
         if (total.tone != Tone.None) {
             Label(if (total.tone == Tone.Low) "Low" else "On track", 13f, White, 650)
@@ -328,7 +328,7 @@ private fun Frame.TotalBar(total: TotalRow) {
     Column(GlanceModifier.fillMaxSize()) {
         Label(if (total.tone == Tone.Low) "Low attendance" else "Attendance", 13f, total.tone.textColor, 650)
         Spacer(GlanceModifier.defaultWeight())
-        Label(total.percent.oneDecimal(), 40f, Ink, 600, maxWidth = inner)
+        Label("${total.percent.percentText()}%", 40f, Ink, 600, maxWidth = inner)
         Gap(6f)
         Label("${total.present} of ${total.hours} hours", 12f, Dim, maxWidth = inner)
         Gap(9f)
@@ -470,8 +470,6 @@ private fun Frame.Event(row: ClassRow, width: Float, small: Float = 1f) {
 
 // ───────────────────────────── Parts ─────────────────────────────
 
-private fun Double.oneDecimal() = "%.1f%%".format(Locale.ENGLISH, this)
-
 @Composable
 private fun Frame.Message(title: String, text: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -514,7 +512,7 @@ private fun ColumnScope.ListItem(index: Int, content: @Composable () -> Unit) {
 
 @Composable
 private fun Frame.SubjectRing(subject: SubjectRow, size: Float) = Ring(size, size * 0.12f, subject.percent, subject.tone.color) {
-    Label("${subject.percent.whole()}", size * 0.3f, Ink, 650)
+    Label(subject.percent.percentText(), size * 0.27f, Ink, 650)
 }
 
 @Composable

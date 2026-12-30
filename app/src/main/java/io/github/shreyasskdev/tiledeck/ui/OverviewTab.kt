@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.data.AttendanceAdvice
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
 import io.github.shreyasskdev.tiledeck.data.Cutoffs
@@ -191,7 +192,7 @@ private fun TotalCard(overall: Double, cutoffs: Cutoffs) {
         }
         LimitTextScale {
             FlexText(
-                text = "%.1f%%".format(overall),
+                text = "${overall.percentText()}%",
                 weight = 700,
                 style = MaterialTheme.typography.displayLarge.copy(letterSpacing = (-0.03).em),
             )
@@ -301,7 +302,7 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
             }
             Spacer(Modifier.size(12.dp))
             FlexText(
-                text = "%.0f%%".format(subject.percent),
+                text = "${subject.percent.percentText()}%",
                 weight = 700,
                 style = MaterialTheme.typography.titleLarge,
                 color = standingColor(subject.percent, cutoffs),

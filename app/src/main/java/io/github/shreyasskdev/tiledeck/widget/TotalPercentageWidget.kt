@@ -39,6 +39,7 @@ import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
 import io.github.shreyasskdev.tiledeck.ui.MainActivity
@@ -165,10 +166,10 @@ class TotalPercentageWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(4.dp))
 
                     Text(
-                        text = "${percent.whole()}%",
+                        text = "${percent.percentText()}%",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
-                            fontSize = 36.sp,
+                            fontSize = 32.sp,
                             fontFamily = roundedFont,
                             fontWeight = FontWeight.Bold
                         )
