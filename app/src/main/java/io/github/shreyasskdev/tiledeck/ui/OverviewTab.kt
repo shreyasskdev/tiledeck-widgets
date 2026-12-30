@@ -1,5 +1,10 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -170,7 +175,7 @@ private fun HeroAttendanceCard(
         isGood -> MaterialTheme.colorScheme.onPrimary
         else -> MaterialTheme.colorScheme.onError
     }
-    val contentSubtle = contentFg.copy(alpha = 0.72f)
+    val contentSubtle = contentFg.copy(alpha = 0.85f)
 
     val progress by animateFloatAsState(
         targetValue = (overall / 100.0).toFloat().coerceIn(0f, 1f),
@@ -186,8 +191,9 @@ private fun HeroAttendanceCard(
             Box(
                 modifier = Modifier
                     .size(136.dp)
-                    .semantics {
-                        contentDescription = "Overall Attendance %.1f percent".format(overall)
+                    .clearAndSetSemantics {
+                        contentDescription = if (result == null) "No attendance yet"
+                        else "Overall attendance %.1f percent".format(overall)
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -198,7 +204,7 @@ private fun HeroAttendanceCard(
                     trackColor = contentFg.copy(alpha = 0.22f),
                     strokeWidth = 10.dp,
                 )
-                Row(verticalAlignment = Alignment.Bottom) {
+                LimitTextScale { Row(verticalAlignment = Alignment.Bottom) {
                     FlexText(
                         text = if (result == null) "--" else "%.1f".format(overall),
                         weight = 850,
@@ -219,7 +225,7 @@ private fun HeroAttendanceCard(
                         color = contentFg,
                         modifier = Modifier.padding(bottom = 4.dp, start = 1.dp),
                     )
-                }
+                } }
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -277,7 +283,7 @@ private fun HeroAttendanceCard(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .heightIn(min = 52.dp),
         ) {
             if (loading) {
                 LoadingIndicator(
@@ -328,7 +334,7 @@ internal enum class StatTone {
 @Composable
 internal fun StatsRow(vararg stats: Stat) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(STATS_GAP),
     ) {
         stats.forEachIndexed { index, stat ->
@@ -343,7 +349,7 @@ internal fun StatsRow(vararg stats: Stat) {
                 shape = RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end),
                 extraStartPadding = if (index == 0) STATS_OUTER_EDGE_PADDING else 0.dp,
                 extraEndPadding = if (index == stats.lastIndex) STATS_OUTER_EDGE_PADDING else 0.dp,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }
@@ -360,13 +366,14 @@ private fun StatCard(
     extraStartPadding: Dp = 0.dp,
     extraEndPadding: Dp = 0.dp,
 ) {
+    val largeText = LocalDensity.current.fontScale > 1.15f
     AppCard(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {},
         containerColor = container,
-        contentPadding = 16.dp,
+        contentPadding = if (largeText) 8.dp else 16.dp,
         shape = shape,
     ) {
-        Column(
+        LimitTextScale { Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = extraStartPadding, end = extraEndPadding),
@@ -393,7 +400,7 @@ private fun StatCard(
                 color = content.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center,
             )
-        }
+        } }
     }
 }
 
@@ -476,10 +483,11 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
+                modifier = Modifier.weight(1f),
                 text = "${subject.present} of ${subject.total} hours attended",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

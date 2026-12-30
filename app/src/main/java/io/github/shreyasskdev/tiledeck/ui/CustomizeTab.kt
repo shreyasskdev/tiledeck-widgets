@@ -1,5 +1,6 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -130,13 +131,13 @@ internal fun CustomizationTab(
                     shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .heightIn(min = 56.dp),
                 ) {
                     FlexText(
                         text = when (saveState) {
                             SaveState.Saving -> "Saving…"
                             SaveState.Saved -> "Saved ✓"
-                            SaveState.Idle -> "Save name overrides"
+                            SaveState.Idle -> "Save names"
                         },
                         weight = when (saveState) {
                             SaveState.Saving -> 550
@@ -275,7 +276,7 @@ private fun SubjectOverrideCard(
                         text = if (enabled) "Custom display name"
                         else originalName,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                     )
                 }
                 BasicTextField(
