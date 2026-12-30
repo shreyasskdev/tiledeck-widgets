@@ -1,5 +1,6 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,7 +84,7 @@ private fun AssignmentsSection(assignments: List<Assignment>) {
             FilledTonalButton(
                 onClick = { showAll = !showAll },
                 shape = CircleShape,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) {
                 Text(
                     if (showAll) "Show only what's due" else "Show all assignments",

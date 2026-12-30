@@ -162,7 +162,7 @@ private fun DayCell(date: LocalDate, record: DayRecord?, isToday: Boolean, onOpe
     val holiday = record?.holiday == true && periods.isEmpty()
     val container = when {
         missedAll -> scheme.errorContainer
-        holiday -> scheme.tertiaryContainer.copy(alpha = 0.45f)
+        holiday -> scheme.tertiaryContainer.copy(alpha = 0.75f)
         periods.isNotEmpty() -> scheme.surfaceContainerHighest
         else -> Color.Transparent
     }
@@ -208,12 +208,17 @@ private fun DayCell(date: LocalDate, record: DayRecord?, isToday: Boolean, onOpe
     }
 }
 
+/** Missed periods are hollow, so the two can be told apart without seeing the colour. */
 @Composable
 private fun PeriodDot(present: Boolean, sizeDp: Int) {
+    val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
             .size(sizeDp.dp)
-            .background(if (present) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, CircleShape),
+            .then(
+                if (present) Modifier.background(scheme.primary, CircleShape)
+                else Modifier.border((sizeDp * 0.28f).dp, scheme.error, CircleShape),
+            ),
     )
 }
 
@@ -233,7 +238,8 @@ private fun Legend() {
         Box(
             Modifier
                 .size(12.dp)
-                .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f), RoundedCornerShape(4.dp)),
+                .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp)),
         )
         Text("Holiday", style = style, color = color)
     }

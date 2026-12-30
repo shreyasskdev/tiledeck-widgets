@@ -70,7 +70,7 @@ internal fun CollegeField(college: College?, onCollegeChange: (College) -> Unit)
                 text = college?.name ?: "Choose your college",
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (college == null) FontWeight.Normal else FontWeight.Medium,
-                color = if (college == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = if (college == null) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                 else MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

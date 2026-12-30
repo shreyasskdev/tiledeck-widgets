@@ -1,6 +1,7 @@
 
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.animation.AnimatedVisibility
@@ -74,7 +75,7 @@ internal fun FloatingTabBar(
         modifier = modifier
 //            .padding(horizontal = 20.dp)
             .semantics {
-                contentDescription = "Main navigation floating toolbar"
+                contentDescription = "Main navigation"
             },
         colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
             toolbarContainerColor = MaterialTheme.colorScheme.primary,
@@ -91,13 +92,15 @@ internal fun FloatingTabBar(
                 vertical = 4.dp,
             ),
         ) {
-            AppTab.entries.forEach { tab ->
-                ExpressiveToolbarNavItem(
-                    selected = selectedTab == tab,
-                    onClick = { onTabSelected(tab) },
-                    icon = tab.icon,
-                    label = tab.label,
-                )
+            LimitTextScale {
+                AppTab.entries.forEach { tab ->
+                    ExpressiveToolbarNavItem(
+                        selected = selectedTab == tab,
+                        onClick = { onTabSelected(tab) },
+                        icon = tab.icon,
+                        label = tab.label,
+                    )
+                }
             }
         }
     }
@@ -187,6 +190,7 @@ private fun ExpressiveToolbarNavItem(
             )
             .semantics {
                 role = Role.Tab
+                this.selected = selected
                 contentDescription = label
             },
         contentAlignment = Alignment.Center,

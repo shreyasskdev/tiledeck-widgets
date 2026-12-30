@@ -2,6 +2,10 @@
 
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import kotlin.math.roundToInt
 import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
 import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
@@ -202,7 +206,10 @@ internal fun CredentialsCard(
     onUsernameChange: (String) -> Unit,
     password: String,
     onPasswordChange: (String) -> Unit,
+    /** This student's password is saved, so the field can stay empty. */
+    passwordSaved: Boolean,
     loading: Boolean,
+    error: String?,
     onSave: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -238,18 +245,28 @@ internal fun CredentialsCard(
         PasswordShapeField(
             value = password,
             onValueChange = onPasswordChange,
+            placeholder = if (passwordSaved) "Password saved" else "Etlab password",
             onDone = { focusManager.clearFocus() },
         )
+
+        if (error != null) {
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 20.dp, top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
 
         Spacer(Modifier.height(20.dp))
 
         Button(
             onClick = onSave,
-            enabled = !loading && college != null && username.isNotBlank() && password.isNotBlank(),
+            enabled = !loading && college != null && username.isNotBlank() && (passwordSaved || password.isNotBlank()),
             shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .heightIn(min = 56.dp),
         ) {
             FlexText(
                 text = if (loading) "Checking…" else "Save & fetch attendance",
@@ -290,13 +307,6 @@ internal fun ExpressiveField(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (value.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                )
-            }
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -313,15 +323,30 @@ internal fun ExpressiveField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { focused = it.isFocused },
+                decorationBox = { field ->
+                    if (value.isEmpty()) FieldHint(placeholder)
+                    field()
+                },
             )
         }
     }
+}
+
+/** Belongs inside the field's decoration box, so screen readers read it with the field. */
+@Composable
+private fun FieldHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+    )
 }
 
 @Composable
 private fun PasswordShapeField(
     value: String,
     onValueChange: (String) -> Unit,
+    placeholder: String,
     onDone: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -355,14 +380,6 @@ private fun PasswordShapeField(
                     .padding(vertical = 10.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = "Etlab password",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    )
-                }
-
                 BasicTextField(
                     value = value,
                     onValueChange = onValueChange,
@@ -391,6 +408,7 @@ private fun PasswordShapeField(
                                 .horizontalScroll(scrollState),
                             contentAlignment = Alignment.CenterStart,
                         ) {
+                            if (value.isEmpty()) FieldHint(placeholder)
                             if (!showPassword && value.isNotEmpty()) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -474,8 +492,12 @@ private fun CutoffsCard(cutoffs: Cutoffs, onChange: (Cutoffs) -> Unit, shape: Sh
     val excellent = range.endValue.roundToInt()
 
     AppCard(shape = shape) {
-        CardHeading("Attendance cutoffs", "What counts as safe and excellent, for the advice, colours and widgets.")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        CardHeading("Attendance cutoffs", "What counts as safe and excellent, for the advice, colors and widgets.")
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Chip("Safe from $safe%", ChipTone.Neutral)
             Chip("Excellent from $excellent%", ChipTone.Good)
         }
@@ -582,14 +604,6 @@ private fun BackgroundRefreshCard(
                 }
             }
         }
-
-        Spacer(Modifier.height(12.dp))
-
-        Text(
-            text = "Android enforces a 15-minute minimum interval.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -702,7 +716,7 @@ private fun VersionCard(
                 shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
             ) {
                 Text(
                     text = "Get v${available.version}",
@@ -719,7 +733,7 @@ private fun VersionCard(
             shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .heightIn(min = 52.dp),
         ) {
             if (status == null) {
                 LoadingIndicator(modifier = Modifier.size(28.dp))

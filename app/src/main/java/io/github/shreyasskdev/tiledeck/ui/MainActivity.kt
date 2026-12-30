@@ -1,5 +1,7 @@
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
 import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
 import io.github.shreyasskdev.tiledeck.ui.theme.appFont
@@ -251,7 +253,9 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     var account by remember { mutableStateOf(prefs.getAccount()) }
     var collegeId by rememberSaveable { mutableStateOf(account?.college?.id) }
     var username by rememberSaveable { mutableStateOf(account?.username ?: "") }
-    var password by remember { mutableStateOf(account?.password ?: "") }
+    // The saved password is never put back in the field, where the eye button would show it.
+    var password by remember { mutableStateOf("") }
+    var signInError by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var saveState by remember { mutableStateOf(SaveState.Idle) }
@@ -324,6 +328,9 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
         } else {
             loading = true
             status = null
+            signInError = null
+            val signingIn = target !== account
+            val showError: (String) -> Unit = { if (signingIn) signInError = it else status = it }
             val appContext = context.applicationContext
             AppScope.scope.launch {
                 try {
@@ -339,6 +346,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
 
                     withContext(Dispatchers.Main) {
                         account = target
+                        if (signingIn) password = ""
                         result = fetched
                         if (switchedUser) {
                             calendarState.reset()
@@ -347,9 +355,9 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                         status = "Attendance fetched successfully! (%.1f%%)".format(fetched.view(includeDutyLeave).overallPercent)
                     }
                 } catch (e: InvalidCredentialsException) {
-                    withContext(Dispatchers.Main) { status = "Invalid username or password." }
+                    withContext(Dispatchers.Main) { showError("Wrong username or password.") }
                 } catch (e: Exception) {
-                    withContext(Dispatchers.Main) { status = friendlyError(e) }
+                    withContext(Dispatchers.Main) { showError(friendlyError(e)) }
                 } finally {
                     withContext(Dispatchers.Main) { loading = false }
                 }
@@ -361,15 +369,22 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
     val onFetchAttendance: () -> Unit = { fetchFor(account) }
     val signInCard: @Composable () -> Unit = {
         val college = findCollege(collegeId)
+        // Changing the college or username asks for that student's own password.
+        val saved = account?.takeIf { college != null && Account(college, username.trim(), "").isSameStudentAs(it) }
         CredentialsCard(
             college = college,
             onCollegeChange = { collegeId = it.id },
             username = username,
             onUsernameChange = { username = it },
             password = password,
-            onPasswordChange = { password = it },
+            onPasswordChange = {
+                password = it
+                signInError = null
+            },
+            passwordSaved = saved != null,
             loading = loading,
-            onSave = { college?.let { fetchFor(Account(it, username.trim(), password)) } },
+            error = signInError,
+            onSave = { college?.let { fetchFor(Account(it, username.trim(), password.ifEmpty { saved?.password.orEmpty() })) } },
         )
     }
 
@@ -570,7 +585,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
 
                     LargeTopAppBar(
                         title = {
-                            Column {
+                            LimitTextScale { Column(Modifier.semantics { heading() }) {
                                 FlexText(
                                     text = if (selectedTab == AppTab.Overview && displayName.isNotBlank()) "Hey, ${displayName.trim()}!"
                                     else selectedTab.title,
@@ -606,7 +621,7 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                            }
+                            } }
                         },
                         actions = {
                             Row(
