@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -115,6 +116,7 @@ internal fun SettingsTab(
     refreshInterval: Long,
     onIntervalSelected: (Long) -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenWidgets: () -> Unit,
     updateStatus: UpdateStatus?,
     lastCheckedAt: Long?,
     onCheckForUpdates: () -> Unit,
@@ -144,6 +146,20 @@ internal fun SettingsTab(
                         else -> ThemeCard(themeMode, onThemeModeChange, groupShape(position))
                     }
                 }
+            }
+        }
+
+        item {
+            Section("Widgets") {
+                GroupedRow(
+                    position = groupPosition(0, 1),
+                    title = "Add widgets",
+                    subtitle = "See every design and put it on your home screen",
+                    badgeColor = palette[0].first,
+                    badgeContent = { Icon(Icons.Outlined.Add, null, tint = palette[0].second) },
+                    onClick = onOpenWidgets,
+                    trailing = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                )
             }
         }
 
