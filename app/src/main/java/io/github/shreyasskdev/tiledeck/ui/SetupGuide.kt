@@ -87,7 +87,7 @@ internal fun SetupGuide(signInCard: @Composable () -> Unit, onSkip: () -> Unit) 
 
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
-            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().height(58.dp).padding(horizontal = PagePadding),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -100,7 +100,7 @@ internal fun SetupGuide(signInCard: @Composable () -> Unit, onSkip: () -> Unit) 
             ) {
                 repeat(STEPS) { index ->
                     val color = if (index <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
-                    Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(color))
+                    Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(color))
                 }
             }
             if (step < STEPS - 1) TextButton(onClick = { step = STEPS - 1 }) { Text("Skip") }
@@ -124,7 +124,7 @@ internal fun SetupGuide(signInCard: @Composable () -> Unit, onSkip: () -> Unit) 
                     subtitle = "Pick one or more. They fill in once you sign in.",
                 )
                 else -> Column(
-                    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+                    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = PagePadding, vertical = 16.dp),
                 ) {
                     StepTitle("Sign in", "Use the same username and password as the Etlab app.")
                     Spacer(Modifier.height(20.dp))
@@ -138,10 +138,10 @@ internal fun SetupGuide(signInCard: @Composable () -> Unit, onSkip: () -> Unit) 
         if (step < STEPS - 1) {
             Button(
                 onClick = { step++ },
-                shape = CircleShape,
-                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp),
+                shape = ControlShape,
+                modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(horizontal = PagePadding, vertical = 12.dp).heightIn(min = 56.dp),
             ) {
-                FlexText(text = if (step == 0) "Get started" else "Next: sign in", weight = 800, style = MaterialTheme.typography.titleSmall)
+                FlexText(text = if (step == 0) "Get started" else "Next: sign in", weight = 600, style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -151,7 +151,7 @@ internal fun SetupGuide(signInCard: @Composable () -> Unit, onSkip: () -> Unit) 
 @Composable
 internal fun WidgetsScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = PagePadding), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(onClick = onBack, icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
         }
         Box(Modifier.weight(1f).widthIn(max = 600.dp)) { WidgetList("Widgets", "Pick one to put it on your home screen.") }
@@ -162,18 +162,18 @@ internal fun WidgetsScreen(onBack: () -> Unit) {
 private fun StepTitle(title: String, subtitle: String) {
     FlexText(
         text = title,
-        weight = 850,
+        weight = 700,
         style = MaterialTheme.typography.headlineLarge,
         modifier = Modifier.semantics { heading() },
     )
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(4.dp))
     Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 private fun WelcomeStep() {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PagePadding, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Column(
@@ -256,7 +256,7 @@ private fun WidgetList(title: String, subtitle: String) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = PagePadding, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Column { StepTitle(title, subtitle) } }
@@ -305,7 +305,7 @@ private fun ChoiceCard(choice: WidgetChoice, added: Boolean, canAdd: Boolean, on
         }
         val button: @Composable (Modifier) -> Unit = {
             if (canAdd) {
-                FilledTonalButton(onClick = { onAdd(choice) }, modifier = it.semantics { contentDescription = "Add ${choice.name}" }) {
+                FilledTonalButton(onClick = { onAdd(choice) }, shape = ControlShape, modifier = it.semantics { contentDescription = "Add ${choice.name}" }) {
                     Text(if (added) "Add again" else "Add", maxLines = 1)
                 }
             }

@@ -1,7 +1,5 @@
 package io.github.shreyasskdev.tiledeck.ui
 
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.heading
 import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
 import io.github.shreyasskdev.tiledeck.ui.theme.ThemeMode
 import io.github.shreyasskdev.tiledeck.ui.theme.appFont
@@ -38,21 +36,16 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -66,13 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
@@ -91,7 +80,6 @@ import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.InvalidCredentialsException
 import io.github.shreyasskdev.tiledeck.data.UpdateChecker
 import io.github.shreyasskdev.tiledeck.data.UpdateStatus
-import io.github.shreyasskdev.tiledeck.ui.theme.AnimatedFlexText
 import io.github.shreyasskdev.tiledeck.ui.theme.AttendanceTheme
 import io.github.shreyasskdev.tiledeck.widget.ATTENDANCE_WIDGET_UPDATE_KEY
 import io.github.shreyasskdev.tiledeck.widget.AttendanceWidget
@@ -107,8 +95,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
 
 private const val UI_PREFS = "attendance_ui_prefs"
 private const val KEY_USE_SHORTHAND = "use_shorthand"
@@ -303,11 +289,6 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
         status = status,
         onStatusShown = { status = null },
     )
-
-    val topAppBarScrollBehavior: TopAppBarScrollBehavior =
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
-            state = rememberTopAppBarState(),
-        )
 
     val onCheckForUpdates: () -> Unit = {
         AppScope.scope.launch {
@@ -602,101 +583,26 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
             WidgetsScreen(onBack = { showWidgets = false })
         } else {
             Scaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection),
+                modifier = Modifier.fillMaxSize(),
                 containerColor = MaterialTheme.colorScheme.surface,
                 topBar = {
-                    val collapsedFraction = topAppBarScrollBehavior.state.collapsedFraction.coerceIn(0f, 1f)
-                    val titleWeight = lerp(850, 500, collapsedFraction)
-                    val titleFontSize = lerp(24.5f, 18f, collapsedFraction).sp
-                    val titleLineHeight = lerp(28.5f, 21f, collapsedFraction).sp
-                    val titleWdth = lerp(128f, 110f, collapsedFraction)
-                    val titleOpsz = lerp(24.5f, 18f, collapsedFraction)
-
-                    val subtitleFontSize = lerp(11f, 10f, collapsedFraction).sp
-                    val subtitleLineHeight = lerp(14f, 12f, collapsedFraction).sp
-                    val subtitleWeight = lerp(500, 450, collapsedFraction)
-                    val subtitleWdth = lerp(115f, 105f, collapsedFraction)
-                    val spacerHeight = lerp(1f, 0f, collapsedFraction).dp
-
-                    LargeTopAppBar(
-                        title = {
-                            LimitTextScale { Column(Modifier.semantics { heading() }) {
-                                FlexText(
-                                    text = if (selectedTab == AppTab.Overview && displayName.isNotBlank()) "Hey, ${displayName.trim()}!"
-                                    else selectedTab.title,
-                                    weight = titleWeight,
-                                    rond = 100f,
-                                    grad = 60f,
-                                    wdth = titleWdth,
-                                    opsz = titleOpsz,
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontSize = titleFontSize,
-                                        lineHeight = titleLineHeight,
-                                    ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(spacerHeight))
-                                io.github.shreyasskdev.tiledeck.ui.theme.FlexText(
-                                    text = when (selectedTab) {
-                                        AppTab.Overview -> shownResult?.let { "Overall: %.1f%% • Tap refresh to update".format(it.overallPercent) } ?: account?.college?.name ?: "Sign in to see your attendance"
-                                        AppTab.Calendar -> "Every period, day by day"
-                                        AppTab.Work -> "Assignments, sessionals & internals"
-                                        AppTab.Customize -> "Personalize subject labels & shorthands"
-                                        AppTab.Settings -> "Account, updates & auto-refresh"
-                                    },
-                                    weight = subtitleWeight,
-                                    rond = 100f,
-                                    wdth = subtitleWdth,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = subtitleFontSize,
-                                        lineHeight = subtitleLineHeight,
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } }
-                        },
-                        actions = {
-                            Row(
-                                modifier = Modifier.padding(end = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val refresh: Triple<String, Boolean, () -> Unit>? = when (selectedTab) {
-                                    AppTab.Overview -> Triple("Refresh attendance", loading, onFetchAttendance)
-                                    AppTab.Calendar -> Triple("Refresh calendar", calendarState.loading, calendarState::retry)
-                                    AppTab.Work -> Triple("Refresh assignments and marks", courseworkState.loading, courseworkState::retry)
-                                    else -> null
-                                }
-                                refresh?.let { (description, busy, onRefresh) ->
-                                    CircleIconButton(
-                                        onClick = onRefresh,
-                                        icon = Icons.Outlined.Refresh,
-                                        contentDescription = description,
-                                        loading = busy,
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
-                                CircleIconButton(
-                                    onClick = { showAbout = true },
-                                    icon = Icons.Outlined.Info,
-                                    contentDescription = "About & Privacy",
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        },
-                        scrollBehavior = topAppBarScrollBehavior,
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        ),
-                    )
+                    ScreenHeader(
+                        if (selectedTab == AppTab.Overview && displayName.isNotBlank()) "Hey, ${displayName.trim()}!" else selectedTab.title,
+                    ) {
+                        val refresh: Triple<String, Boolean, () -> Unit>? = when (selectedTab) {
+                            AppTab.Calendar -> Triple("Refresh calendar", calendarState.loading, calendarState::retry)
+                            AppTab.Work -> Triple("Refresh assignments and marks", courseworkState.loading, courseworkState::retry)
+                            else -> null
+                        }
+                        refresh?.let { (description, busy, onRefresh) ->
+                            CircleIconButton(
+                                onClick = onRefresh,
+                                icon = Icons.Outlined.Refresh,
+                                contentDescription = description,
+                                loading = busy,
+                            )
+                        }
+                    }
                 },
             ) { innerPadding ->
                 Box(
@@ -850,9 +756,3 @@ fun AttendanceExpressiveApp(themeMode: ThemeMode, onThemeModeChange: (ThemeMode)
         }
     }
 }
-
-private fun lerp(start: Float, stop: Float, fraction: Float): Float =
-    start + (stop - start) * fraction.coerceIn(0f, 1f)
-
-private fun lerp(start: Int, stop: Int, fraction: Float): Int =
-    (start + (stop - start) * fraction.coerceIn(0f, 1f)).roundToInt()

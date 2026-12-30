@@ -85,7 +85,7 @@ class AttendanceWidget : GlanceAppWidget() {
             )
         )
 
-    /** Labels in Inter are wrapped by hand, which needs the real width. */
+    /** Labels in Geist are wrapped by hand, which needs the real width. */
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -367,7 +367,7 @@ class AttendanceWidget : GlanceAppWidget() {
     ) {
         // What is left of the widget's width after the summary card, gaps, padding and the number.
         val numberWidth = 12.5.dp * "%.0f".format(subject.percent).length
-        val labelWidth = ((LocalSize.current.width - 114.dp) / 2 - 24.dp - numberWidth).coerceAtLeast(44.dp)
+        val labelWidth = ((LocalSize.current.width - 114.dp) / 2 - 24.dp - numberWidth).coerceAtLeast(36.dp)
         val backgroundDrawable = when {
             isTopRight && isBottomRight -> R.drawable.bg_card_outer_top_bottom_right
             isTopRight -> R.drawable.bg_card_outer_top_right
@@ -409,7 +409,9 @@ class AttendanceWidget : GlanceAppWidget() {
                 ) {
                     WidgetText(
                         subject.code,
-                        style = TextStyle(color = onBackground, fontSize = 8.sp)
+                        style = TextStyle(color = onBackground, fontSize = 8.sp),
+                        maxLines = 1,
+                        maxWidth = labelWidth,
                     )
                     WidgetText(
                         label,

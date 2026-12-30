@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,13 +55,13 @@ internal fun CollegeField(college: College?, onCollegeChange: (College) -> Unit)
 
     Surface(
         onClick = { choosing = true },
-        shape = CircleShape,
+        shape = ControlShape,
         color = MaterialTheme.colorScheme.surfaceBright,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
     ) {
         Row(
-            modifier = Modifier.padding(start = 20.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -109,7 +107,7 @@ private fun CollegeSheet(current: College?, onDismiss: () -> Unit, onChosen: (Co
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxHeight(0.92f).imePadding()) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = PagePadding)) {
                 Text(
                     text = "Choose your college",
                     style = MaterialTheme.typography.titleLarge,
@@ -126,8 +124,8 @@ private fun CollegeSheet(current: College?, onDismiss: () -> Unit, onChosen: (Co
             }
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 items(found, key = { it.id }) { college ->
@@ -152,12 +150,12 @@ private fun CollegeSheet(current: College?, onDismiss: () -> Unit, onChosen: (Co
 private fun CollegeRow(college: College, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = ControlShape,
         color = if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow,
         contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(ControlShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected },
     ) {

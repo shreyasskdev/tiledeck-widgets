@@ -1,24 +1,11 @@
 package io.github.shreyasskdev.tiledeck.ui.theme
 
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import io.github.shreyasskdev.tiledeck.R
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -29,7 +16,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 
 /**
@@ -44,7 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 @OptIn(ExperimentalTextApi::class)
 fun flexFont(
     weight: FontWeight,
-    rond: Float = 100f,
+    rond: Float = 0f,
     grad: Float = 0f,
     opsz: Float = 16f,
     wdth: Float = 100f,
@@ -63,7 +50,7 @@ fun flexFont(
     )
 )
 
-/** Every weight of [font], fully rounded where the font supports it. */
+/** Every weight of [font]. */
 private fun fontFamily(font: AppFont, opsz: Float = 16f) = FontFamily(
     (100..900 step 100).map { flexFont(FontWeight(it), opsz = opsz, font = font) }
 )
@@ -71,7 +58,7 @@ private fun fontFamily(font: AppFont, opsz: Float = 16f) = FontFamily(
 /** Generates a dynamic [FontFamily]; see [flexFont] for the axes. */
 fun flexFontFamily(
     weight: Int = 400,
-    rond: Float = 100f,
+    rond: Float = 0f,
     grad: Float = 0f,
     opsz: Float = 16f,
     wdth: Float = 100f,
@@ -85,7 +72,7 @@ fun flexFontFamily(
 @Composable
 fun rememberFlexFontFamily(
     weight: Int = 400,
-    rond: Float = 100f,
+    rond: Float = 0f,
     grad: Float = 0f,
     opsz: Float = 16f,
     wdth: Float = 100f,
@@ -105,163 +92,6 @@ fun rememberFlexFontFamily(
 }
 
 /**
- * A Material 3 Expressive text component that animates all variable font axes
- * (weight, rond, grad, opsz, wdth, slnt) simultaneously using spring physics.
- */
-@Composable
-fun AnimatedFlexText(
-    text: String,
-    modifier: Modifier = Modifier,
-    targetWeight: Int = 700,
-    initialWeight: Int = 300,
-    targetRond: Float = 100f,
-    initialRond: Float = 0f,
-    targetGrad: Float = 0f,
-    initialGrad: Float = 0f,
-    targetOpsz: Float = 16f,
-    initialOpsz: Float = 16f,
-    targetWdth: Float = 100f,
-    initialWdth: Float = 100f,
-    targetSlnt: Float = 0f,
-    initialSlnt: Float = 0f,
-    style: TextStyle = LocalTextStyle.current,
-    color: Color = Color.Unspecified,
-    textAlign: TextAlign? = null,
-    overflow: TextOverflow = TextOverflow.Clip,
-    softWrap: Boolean = true,
-    maxLines: Int = Int.MAX_VALUE,
-    triggerKey: Any? = Unit,
-    animationSpec: AnimationSpec<Float> = spring(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessLow,
-    ),
-) {
-    var animate by remember(triggerKey) { mutableStateOf(false) }
-
-    LaunchedEffect(triggerKey) {
-        animate = true
-    }
-
-    val animatedWeight by animateFloatAsState(
-        targetValue = if (animate) targetWeight.toFloat() else initialWeight.toFloat(),
-        animationSpec = animationSpec,
-        label = "WeightAnim",
-    )
-    val animatedRond by animateFloatAsState(
-        targetValue = if (animate) targetRond else initialRond,
-        animationSpec = animationSpec,
-        label = "RondAnim",
-    )
-    val animatedGrad by animateFloatAsState(
-        targetValue = if (animate) targetGrad else initialGrad,
-        animationSpec = animationSpec,
-        label = "GradAnim",
-    )
-    val animatedOpsz by animateFloatAsState(
-        targetValue = if (animate) targetOpsz else initialOpsz,
-        animationSpec = animationSpec,
-        label = "OpszAnim",
-    )
-    val animatedWdth by animateFloatAsState(
-        targetValue = if (animate) targetWdth else initialWdth,
-        animationSpec = animationSpec,
-        label = "WdthAnim",
-    )
-    val animatedSlnt by animateFloatAsState(
-        targetValue = if (animate) targetSlnt else initialSlnt,
-        animationSpec = animationSpec,
-        label = "SlntAnim",
-    )
-
-    val fontFamily = rememberFlexFontFamily(
-        weight = animatedWeight.toInt(),
-        rond = animatedRond,
-        grad = animatedGrad,
-        opsz = animatedOpsz,
-        wdth = animatedWdth,
-        slnt = animatedSlnt,
-    )
-
-    Text(
-        text = text,
-        modifier = modifier,
-        style = style.copy(fontFamily = fontFamily),
-        color = color,
-        textAlign = textAlign,
-        overflow = overflow,
-        softWrap = softWrap,
-        maxLines = maxLines,
-    )
-}
-
-/**
- * A Material 3 Expressive text component that continuously breathes/pulses across all variable font axes
- * (weight, rond, grad, wdth, slnt) during dynamic or indeterminate states.
- */
-@Composable
-fun PulsingFlexText(
-    text: String,
-    modifier: Modifier = Modifier,
-    minWeight: Int = 300,
-    maxWeight: Int = 850,
-    minRond: Float = 0f,
-    maxRond: Float = 100f,
-    minGrad: Float = -50f,
-    maxGrad: Float = 100f,
-    minOpsz: Float = 12f,
-    maxOpsz: Float = 24f,
-    minWdth: Float = 85f,
-    maxWdth: Float = 120f,
-    minSlnt: Float = -8f,
-    maxSlnt: Float = 0f,
-    pulsePeriodMs: Int = 1200,
-    style: TextStyle = LocalTextStyle.current,
-    color: Color = Color.Unspecified,
-    textAlign: TextAlign? = null,
-    overflow: TextOverflow = TextOverflow.Clip,
-    softWrap: Boolean = true,
-    maxLines: Int = Int.MAX_VALUE,
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "FlexPulse")
-    val pulseProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(pulsePeriodMs, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "PulseProgress",
-    )
-
-    val currentWeight = (minWeight + (maxWeight - minWeight) * pulseProgress).toInt()
-    val currentRond = minRond + (maxRond - minRond) * pulseProgress
-    val currentGrad = minGrad + (maxGrad - minGrad) * pulseProgress
-    val currentOpsz = minOpsz + (maxOpsz - minOpsz) * pulseProgress
-    val currentWdth = minWdth + (maxWdth - minWdth) * pulseProgress
-    val currentSlnt = minSlnt + (maxSlnt - minSlnt) * pulseProgress
-
-    val fontFamily = rememberFlexFontFamily(
-        weight = currentWeight,
-        rond = currentRond,
-        grad = currentGrad,
-        opsz = currentOpsz,
-        wdth = currentWdth,
-        slnt = currentSlnt,
-    )
-
-    Text(
-        text = text,
-        modifier = modifier,
-        style = style.copy(fontFamily = fontFamily),
-        color = color,
-        textAlign = textAlign,
-        overflow = overflow,
-        softWrap = softWrap,
-        maxLines = maxLines,
-    )
-}
-
-/**
  * A convenience Text composable configured with custom static variable font parameters across all axes.
  */
 @Composable
@@ -269,19 +99,22 @@ fun FlexText(
     text: String,
     modifier: Modifier = Modifier,
     weight: Int = 400,
-    rond: Float = 100f,
+    rond: Float = 0f,
     grad: Float = 0f,
-    opsz: Float = 16f,
     wdth: Float = 100f,
     slnt: Float = 0f,
     style: TextStyle = LocalTextStyle.current,
+    opsz: Float = if (style.fontSize.isSp) style.fontSize.value else 16f,
     color: Color = Color.Unspecified,
     textAlign: TextAlign? = null,
     overflow: TextOverflow = TextOverflow.Clip,
     softWrap: Boolean = true,
     maxLines: Int = Int.MAX_VALUE,
+    /** A percentage, count or mark, set in Geist Mono when the font is Geist. */
+    number: Boolean = false,
 ) {
-    val fontFamily = rememberFlexFontFamily(
+    val mono = number && appFont == AppFont.Geist
+    val fontFamily = if (mono) rememberNumberFamily(weight) else rememberFlexFontFamily(
         weight = weight,
         rond = rond,
         grad = grad,
@@ -293,7 +126,14 @@ fun FlexText(
     Text(
         text = text,
         modifier = modifier,
-        style = style.copy(fontFamily = fontFamily),
+        style = style.copy(
+            fontFamily = fontFamily,
+            letterSpacing = when {
+                !mono -> style.letterSpacing
+                style.fontSize.value >= DISPLAY_SIZE_SP -> (-0.07).em
+                else -> (-0.05).em
+            },
+        ),
         color = color,
         textAlign = textAlign,
         overflow = overflow,
@@ -302,64 +142,66 @@ fun FlexText(
     )
 }
 
+@OptIn(ExperimentalTextApi::class)
+@Composable
+private fun rememberNumberFamily(weight: Int): FontFamily = remember(weight) {
+    FontFamily(Font(R.font.geist_mono, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight))))
+}
+
 private val base = Typography()
 
-/** Inter has a tighter cut for sizes from here up. */
-private const val DISPLAY_SIZE_SP = 19f
+/** Geist's large sizes from here up are set tighter. */
+private const val DISPLAY_SIZE_SP = 28f
+private const val TITLE_SIZE_SP = 19f
 
-fun appTypography(font: AppFont): Typography {
-    val text = if (font == AppFont.Inter) fontFamily(font, opsz = 14f) else fontFamily(font)
-    val display = if (font == AppFont.Inter) fontFamily(font, opsz = 32f) else text
+/** With [hyphenate], a word too long for its line breaks between syllables, for large text. */
+fun appTypography(font: AppFont, hyphenate: Boolean): Typography {
+    val family = fontFamily(font)
 
-    fun TextStyle.scaled(factor: Float = 0.88f): TextStyle {
-        val newFontSize = if (fontSize.isSp) (fontSize.value * factor).sp else fontSize
-        val newLineHeight = if (lineHeight.isSp) (lineHeight.value * factor).sp else lineHeight
-        val large = newFontSize.isSp && newFontSize.value >= DISPLAY_SIZE_SP
-        return copy(
-            fontFamily = if (large) display else text,
-            fontSize = newFontSize,
-            lineHeight = newLineHeight,
-            // Material's spacing is tuned for Roboto; Inter is already spaced for its size.
-            letterSpacing = when {
-                font != AppFont.Inter -> letterSpacing
-                large -> (-0.01).em
-                else -> 0.em
-            },
-        )
-    }
+    fun TextStyle.inAppFont(): TextStyle = copy(
+        fontFamily = family,
+        hyphens = if (hyphenate) Hyphens.Auto else Hyphens.None,
+        // Material's spacing is tuned for Roboto; Geist is already spaced for reading sizes.
+        letterSpacing = when {
+            font != AppFont.Geist -> letterSpacing
+            fontSize.value >= DISPLAY_SIZE_SP -> (-0.035).em
+            fontSize.value >= TITLE_SIZE_SP -> (-0.02).em
+            else -> 0.em
+        },
+    )
 
     return Typography(
-        displayLarge = base.displayLarge.scaled(),
-        displayMedium = base.displayMedium.scaled(),
-        displaySmall = base.displaySmall.scaled(),
-        headlineLarge = base.headlineLarge.scaled(),
-        headlineMedium = base.headlineMedium.scaled(),
-        headlineSmall = base.headlineSmall.scaled(),
-        titleLarge = base.titleLarge.scaled(),
-        titleMedium = base.titleMedium.scaled(),
-        titleSmall = base.titleSmall.scaled(),
-        bodyLarge = base.bodyLarge.scaled(),
-        bodyMedium = base.bodyMedium.scaled(),
-        bodySmall = base.bodySmall.scaled(),
-        labelLarge = base.labelLarge.scaled(),
-        labelMedium = base.labelMedium.scaled(),
-        labelSmall = base.labelSmall.scaled(),
+        displayLarge = base.displayLarge.inAppFont(),
+        displayMedium = base.displayMedium.inAppFont(),
+        displaySmall = base.displaySmall.inAppFont(),
+        headlineLarge = base.headlineLarge.inAppFont(),
+        headlineMedium = base.headlineMedium.inAppFont(),
+        headlineSmall = base.headlineSmall.inAppFont(),
+        titleLarge = base.titleLarge.inAppFont(),
+        titleMedium = base.titleMedium.inAppFont(),
+        titleSmall = base.titleSmall.inAppFont(),
+        bodyLarge = base.bodyLarge.inAppFont(),
+        bodyMedium = base.bodyMedium.inAppFont(),
+        bodySmall = base.bodySmall.inAppFont(),
+        labelLarge = base.labelLarge.inAppFont(),
+        labelMedium = base.labelMedium.inAppFont(),
+        labelSmall = base.labelSmall.inAppFont(),
 
         // Expressive emphasized styles.
-        displayLargeEmphasized = base.displayLargeEmphasized.scaled(),
-        displayMediumEmphasized = base.displayMediumEmphasized.scaled(),
-        displaySmallEmphasized = base.displaySmallEmphasized.scaled(),
-        headlineLargeEmphasized = base.headlineLargeEmphasized.scaled(),
-        headlineMediumEmphasized = base.headlineMediumEmphasized.scaled(),
-        headlineSmallEmphasized = base.headlineSmallEmphasized.scaled(),
-        titleLargeEmphasized = base.titleLargeEmphasized.scaled(),
-        titleMediumEmphasized = base.titleMediumEmphasized.scaled(),
-        titleSmallEmphasized = base.titleSmallEmphasized.scaled(),
-        bodyLargeEmphasized = base.bodyLargeEmphasized.scaled(),
-        bodyMediumEmphasized = base.bodyMediumEmphasized.scaled(),
-        bodySmallEmphasized = base.bodySmallEmphasized.scaled(),
-        labelLargeEmphasized = base.labelLargeEmphasized.scaled(),
-        labelMediumEmphasized = base.labelMediumEmphasized.scaled(),
-        labelSmallEmphasized = base.labelSmallEmphasized.scaled(),
+        displayLargeEmphasized = base.displayLargeEmphasized.inAppFont(),
+        displayMediumEmphasized = base.displayMediumEmphasized.inAppFont(),
+        displaySmallEmphasized = base.displaySmallEmphasized.inAppFont(),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.inAppFont(),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.inAppFont(),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.inAppFont(),
+        titleLargeEmphasized = base.titleLargeEmphasized.inAppFont(),
+        titleMediumEmphasized = base.titleMediumEmphasized.inAppFont(),
+        titleSmallEmphasized = base.titleSmallEmphasized.inAppFont(),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.inAppFont(),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.inAppFont(),
+        bodySmallEmphasized = base.bodySmallEmphasized.inAppFont(),
+        labelLargeEmphasized = base.labelLargeEmphasized.inAppFont(),
+        labelMediumEmphasized = base.labelMediumEmphasized.inAppFont(),
+        labelSmallEmphasized = base.labelSmallEmphasized.inAppFont(),
     )
 }
