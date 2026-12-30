@@ -1,6 +1,7 @@
 package io.github.shreyasskdev.tiledeck.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -53,5 +54,14 @@ class AttendanceAdviceTest {
 
     @Test fun `percentages have one decimal, except 100`() {
         assertEquals(listOf("0.0", "65.8", "75.0", "92.9", "99.9", "100"), listOf(0.0, 65.79, 75.0, 92.857, 99.9, 100.0).map { it.percentText() })
+    }
+
+    @Test fun `a subject without classes is not a low one`() {
+        val empty = SubjectAttendance("A", "", 0, 0, 0.0)
+        assertTrue(empty.noClassesYet)
+        assertFalse(empty.copy(total = 2).noClassesYet) // missed both classes
+        assertFalse(empty.copy(percent = 80.0).noClassesYet) // Etlab sent only the percentage
+        assertTrue(AttendanceResult(listOf(empty), 0, 0, 0.0, 0L).noClassesYet)
+        assertFalse(AttendanceResult(listOf(empty), 0, 2, 0.0, 0L).noClassesYet)
     }
 }

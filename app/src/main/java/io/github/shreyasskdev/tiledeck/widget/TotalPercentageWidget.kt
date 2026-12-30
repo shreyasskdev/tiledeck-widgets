@@ -39,6 +39,7 @@ import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import io.github.shreyasskdev.tiledeck.data.noClassesYet
 import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
@@ -141,8 +142,8 @@ class TotalPercentageWidget : GlanceAppWidget() {
                 )
             } else {
                 val percent = result.overallPercent
-                val isGood = percent >= safePercent
-                val statusLabel = if (isGood) "On Track" else "Low"
+                val isGood = percent >= safePercent || result.noClassesYet
+                val statusLabel = if (result.noClassesYet) "No classes" else if (isGood) "On Track" else "Low"
 
                 val badgeBg = if (isGood) GlanceTheme.colors.primaryContainer
                 else GlanceTheme.colors.errorContainer

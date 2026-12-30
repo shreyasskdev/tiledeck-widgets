@@ -58,6 +58,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import io.github.shreyasskdev.tiledeck.data.noClassesYet
 import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
@@ -144,7 +145,7 @@ class TimetableWidget : GlanceAppWidget() {
             val useCustomNames = prefs.getUseCustomNames()
             val attendanceResult = prefs.getLastResultForDisplay()
             val attendanceSubjects = attendanceResult?.subjects.orEmpty()
-            val overallPercent = attendanceResult?.overallPercent
+            val overallPercent = attendanceResult?.takeUnless { it.noClassesYet }?.overallPercent
             val account = prefs.getAccount()
             val knowsTimes = account?.college == LBSCEK
 

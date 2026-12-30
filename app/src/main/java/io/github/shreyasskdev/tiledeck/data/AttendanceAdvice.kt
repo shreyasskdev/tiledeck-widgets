@@ -55,5 +55,9 @@ internal fun classesNeeded(present: Int, total: Int, percent: Int): Int {
 internal fun classesToSpare(present: Int, total: Int, percent: Int): Int =
     ((100 * present - percent * total) / percent).coerceAtLeast(0)
 
+/** True before the first class of a semester, when 0% says nothing about the student. */
+internal val SubjectAttendance.noClassesYet get() = total <= 0 && percent <= 0.0
+internal val AttendanceResult.noClassesYet get() = totalHours <= 0 && overallPercent <= 0.0
+
 /** How a percentage is written in the app and in every widget: 92.9, or 100 without decimals. */
 internal fun Double.percentText(): String = "%.1f".format(java.util.Locale.ENGLISH, this).removeSuffix("100.0").ifEmpty { "100" }
