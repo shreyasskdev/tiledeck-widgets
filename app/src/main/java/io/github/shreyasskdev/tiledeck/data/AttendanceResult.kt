@@ -98,7 +98,30 @@ class InvalidCredentialsException : Exception("Invalid username or password")
 class LoginRejectedException(message: String) : Exception(message)
 class SessionExpiredException : Exception("Etlab session expired")
 class ParsingException(message: String) : Exception(message)
+/** Etlab wants fewer logins for now, so the same server should be left alone for a while. */
+class TooManyLoginsException : Exception("Etlab is busy and asks to wait. Try again in a few minutes.")
 
 /** Etlab answered, and said no to this username and password. */
 internal val Throwable.isRejectedLogin: Boolean
     get() = this is InvalidCredentialsException || this is LoginRejectedException
+
+/** Messages that are about the app or the server, not about this login. */
+private val SERVER_TROUBLE = Regex("update|upgrade|discontinu|maintenance|version|busy|unavailable|temporar|server|timed? ?out", RegexOption.IGNORE_CASE)
+private val TOO_MANY = Regex("too many|rate limit", RegexOption.IGNORE_CASE)
+
+/**
+ * Why a login without a token failed. Only an answer that really is about the username or password
+ * counts as a rejected login, because a few of those stop the background refresh.
+ */
+internal fun loginFailure(httpCode: Int, answer: JSONObject, reason: String): Exception = when {
+    httpCode == 429 || TOO_MANY.containsMatchIn(reason) || TOO_MANY.containsMatchIn(answer.text("message")) -> TooManyLoginsException()
+    httpCode >= 500 || httpCode == 404 || httpCode == 408 ->
+        ParsingException("Etlab isn't working properly right now (HTTP $httpCode). Try again later.")
+    SERVER_TROUBLE.containsMatchIn(reason) -> ParsingException(reason)
+    reason.isNotEmpty() -> LoginRejectedException(reason)
+    answer.has("login") || httpCode == 401 -> InvalidCredentialsException()
+    else -> ParsingException("Etlab returned an unexpected login response.")
+}
+
+/** Leaves out "NaN", which Kotlin accepts as a number but which can't be saved or shown. */
+internal fun String.toPercentOrNull(): Double? = replace("%", "").trim().toDoubleOrNull()?.takeIf { it.isFinite() }

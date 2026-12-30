@@ -512,7 +512,7 @@ private fun DevelopersSheet(developers: List<Developer>, onDismiss: () -> Unit) 
                     DeveloperRow(
                         dev = dev,
                         position = groupPosition(index, developers.size),
-                        onClick = { uriHandler.openUri(dev.profileUrl) },
+                        onClick = { runCatching { uriHandler.openUri(dev.profileUrl) } },
                     )
                 }
             }

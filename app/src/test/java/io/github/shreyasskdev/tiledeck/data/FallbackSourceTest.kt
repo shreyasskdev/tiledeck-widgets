@@ -36,7 +36,7 @@ class FallbackSourceTest {
 
     @Test
     fun `the backup answers when the first is blocked or unreachable`() {
-        listOf(ParsingException("HTTP 403"), IOException("timeout")).forEach { failure ->
+        listOf(ParsingException("HTTP 403"), IOException("timeout"), TooManyLoginsException()).forEach { failure ->
             val backup = Fake()
             assertSame(backup.month, fetch(Fake(failure), backup))
         }

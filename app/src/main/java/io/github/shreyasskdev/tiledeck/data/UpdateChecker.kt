@@ -8,10 +8,14 @@ import android.util.Log
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 object UpdateChecker {
 
     private const val TAG = "UpdateChecker"
+    private const val WEBSITE = "https://github.com/shreyasskdev/tiledeck-widgets"
 
     // Throttle config
     private const val PREFS = "update_check_prefs"
@@ -62,7 +66,42 @@ object UpdateChecker {
         return result
     }
 
-    private suspend fun performCheck(context: Context): UpdateStatus = withContext(Dispatchers.IO) {
+    /** Asks GitHub's API, and its website when the API turns us down. */
+    private suspend fun performCheck(context: Context): UpdateStatus {
+        val answer = askApi(context)
+        if (answer !is UpdateStatus.Error) return answer
+        return withContext(Dispatchers.IO) { runCatching { askWebsite(context) }.getOrNull() } ?: answer
+    }
+
+    /**
+     * Mobile networks put thousands of phones behind one address, which together use up the API's 60
+     * requests an hour. The website has no such limit: "latest" leads to the newest release's page,
+     * whose address ends in the version.
+     */
+    private fun askWebsite(context: Context): UpdateStatus? {
+        val client = OkHttpClient.Builder()
+            .followRedirects(false)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .build()
+        fun head(url: String) = client.newCall(Request.Builder().url(url).head().build()).execute().use {
+            it.code to it.header("Location")
+        }
+
+        val tag = head("$WEBSITE/releases/latest").second?.let(::tagFromLocation) ?: return null
+        val version = tag.removePrefix("v")
+        if (!isNewer(version, currentVersionName(context))) return UpdateStatus.UpToDate
+        val url = Build.SUPPORTED_ABIS.filter { it in KNOWN_ABIS }
+            .map { "$WEBSITE/releases/download/$tag/app-$it-release.apk" }
+            .firstOrNull { head(it).first in 200..399 }
+            ?: return null
+        return UpdateStatus.Available(version, releaseNotes = null, downloadUrl = url)
+    }
+
+    internal fun tagFromLocation(location: String): String? =
+        location.substringAfter("/releases/tag/", "").takeIf { it.removePrefix("v").firstOrNull()?.isDigit() == true }
+
+    private suspend fun askApi(context: Context): UpdateStatus = withContext(Dispatchers.IO) {
         try {
             val api = UpdateApi.create()
 

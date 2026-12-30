@@ -118,15 +118,15 @@ class StudentsApi(
         val request = request("login").post(payload.toString().toRequestBody(jsonMediaType)).build()
         client.newCall(request).execute().use { response ->
             val json = runCatching { JSONObject(response.body.string()) }.getOrNull()
-            if (json == null || response.code >= 500 || response.code == 404 || response.code == 429) {
+            if (response.code == 429) throw TooManyLoginsException()
+            if (json == null) {
                 throw ParsingException("The new Etlab login didn't work (HTTP ${response.code}).")
             }
             val token = json.text("token")
             val loggedIn = json.optBoolean("login", false) || json.text("login") == "1"
             if (response.isSuccessful && loggedIn && token.isNotEmpty()) return token
 
-            val reason = json.text("error").ifEmpty { json.text("message") }
-            throw if (reason.isEmpty()) InvalidCredentialsException() else LoginRejectedException(reason)
+            throw loginFailure(response.code, json, json.text("error").ifEmpty { json.text("message") })
         }
     }
 

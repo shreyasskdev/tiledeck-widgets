@@ -50,7 +50,7 @@ internal fun toShorthand(rawName: String): String {
 
     val words = cleaned
         .split(Regex("\\s+"))
-        .map { it.trim() }
+        .map { word -> word.dropWhile { !it.isLetterOrDigit() } }   // "(Elective)" counts as E
         .filter { it.isNotBlank() }
         .filterIndexed { index, word ->
             index == 0 || word.lowercase() !in SHORTHAND_STOPWORDS

@@ -32,4 +32,11 @@ class UpdateCheckerTest {
     fun `an APK for another kind of phone is never offered`() {
         assertNull(pick(listOf("app-arm64-v8a-release.apk"), "armeabi-v7a"))
     }
+
+    @Test
+    fun `the website's latest link gives the version`() {
+        assertEquals("v3.0.2", UpdateChecker.tagFromLocation("https://github.com/shreyasskdev/tiledeck-widgets/releases/tag/v3.0.2"))
+        assertEquals(null, UpdateChecker.tagFromLocation("https://github.com/shreyasskdev/tiledeck-widgets/releases"))
+        assertEquals(null, UpdateChecker.tagFromLocation("https://github.com/login"))
+    }
 }

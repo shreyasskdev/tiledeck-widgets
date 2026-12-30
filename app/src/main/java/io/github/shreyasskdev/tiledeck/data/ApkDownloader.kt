@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -24,6 +25,8 @@ object ApkDownloader {
 
     /** UI update throttle: report progress at most every 200 ms. */
     private const val PROGRESS_INTERVAL_MS = 200L
+
+    private var running: Call? = null
 
     data class Progress(
         val bytesDownloaded: Long,
@@ -59,7 +62,13 @@ object ApkDownloader {
                 .build()
 
             val request = Request.Builder().url(downloadUrl).build()
-            val response = client.newCall(request).execute()
+            // Turning the phone forgets the first download's dialog. A second one takes over the file.
+            val call = client.newCall(request)
+            synchronized(this@ApkDownloader) {
+                running?.cancel()
+                running = call
+            }
+            val response = call.execute()
 
             if (!response.isSuccessful) {
                 Log.e(TAG, "HTTP ${response.code} ${response.message}")

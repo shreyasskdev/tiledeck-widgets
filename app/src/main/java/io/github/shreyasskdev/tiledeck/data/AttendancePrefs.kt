@@ -117,7 +117,8 @@ class AttendancePrefs(context: Context) {
         return when {
             minutesAgo < 1 -> "Updated just now"
             minutesAgo < 60 -> "Updated ${minutesAgo}m ago"
-            else -> "Updated ${minutesAgo / 60}h ago"
+            minutesAgo < 60 * 24 -> "Updated ${minutesAgo / 60}h ago"
+            else -> "Updated ${minutesAgo / (60 * 24)}d ago"
         }
     }
 
