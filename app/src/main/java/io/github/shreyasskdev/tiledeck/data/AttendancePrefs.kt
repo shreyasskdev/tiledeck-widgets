@@ -176,7 +176,8 @@ class AttendancePrefs(context: Context) {
         prefs.edit().putBoolean(KEY_INCLUDE_DUTY_LEAVE, include).commit()   // synchronous
     }
 
-    fun getIncludeDutyLeave(): Boolean = prefs.getBoolean(KEY_INCLUDE_DUTY_LEAVE, false)
+    /** On until the student turns it off. */
+    fun getIncludeDutyLeave(): Boolean = prefs.getBoolean(KEY_INCLUDE_DUTY_LEAVE, true)
 
     /** The last result the way the user wants to see it. Use this for anything on screen. */
     fun getLastResultForDisplay(): AttendanceResult? = getLastResult()?.view(getIncludeDutyLeave())

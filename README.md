@@ -30,7 +30,8 @@ The app checks GitHub for new versions and can download and install them.
 
 ## In the app
 - **Overview**: attendance per subject, and how many classes you can skip or
-  must attend. Duty leave can count as attended.
+  must attend. Duty leave counts as attended unless you
+  turn that off.
 - **Calendar**: every period of the month, attended or missed
 - **Work**: assignments, plus sessional, internal and module test marks
 - **Customize**: your own short names for subjects, in the app and widgets
@@ -84,7 +85,8 @@ one in each row:
 
 Your login stays in the device's keychain and goes only to your college's Etlab.
 iOS decides when widgets refresh; the script asks for every 30 minutes. To get a
-newer version, paste the file again. You stay signed in.
+newer version, paste the file again. You stay signed in. Duty leave counts as
+attended; to change that, set `DUTY_LEAVE` to `false` at the top of the script.
 
 ## How it works
 - **Sign-in and data**: the app talks to your college's Etlab API directly. If

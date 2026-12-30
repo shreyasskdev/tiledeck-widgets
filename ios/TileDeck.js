@@ -10,6 +10,7 @@
 // Your login is kept in this device's keychain and is sent only to your college's Etlab.
 
 const SAFE = 75 // the percentage you need
+const DUTY_LEAVE = true // count duty leave as attended, when Etlab sends it
 const MINUTES = 30 // how long to keep results before asking Etlab again
 // Your own short names, by course code: { PCCST501: "CN" }
 const SHORT_NAMES = {}
@@ -163,12 +164,15 @@ async function fetchAll(account) {
   ])
   if (!Array.isArray(attendance.subjects)) throw new Error("Etlab sent no subjects.")
   const number = text => parseFloat(String(text || "").replace("%", ""))
+  let adjusted = false // with duty leave counted, Etlab's own percentages no longer match
   const subjects = attendance.subjects.filter(s => s.code).map(s => {
-    const [present, total] = String(s.total_subject || "").split("/").map(n => parseInt(n) || 0)
-    const percent = number(s.percentage_subject)
+    const duty = DUTY_LEAVE && /^\s*\d+\s*\/\s*\d+\s*$/.test(s.total_dutyleave || "")
+    if (duty) adjusted = true
+    const [present, total] = String((duty ? s.total_dutyleave : s.total_subject) || "").split("/").map(n => parseInt(n) || 0)
+    const percent = duty ? NaN : number(s.percentage_subject)
     return { code: s.code.trim().toUpperCase(), name: readable(s.subject || s.code), present, total: total || 0, percent: isNaN(percent) ? share(present, total) : percent }
   })
-  const present = sum(subjects, "present"), total = sum(subjects, "total"), percent = number(attendance.total_percent)
+  const present = sum(subjects, "present"), total = sum(subjects, "total"), percent = adjusted ? NaN : number(attendance.total_percent)
   return {
     owner: owner(account), at: Date.now(), date: today, subjects, present, total,
     percent: isNaN(percent) ? share(present, total) : percent,
