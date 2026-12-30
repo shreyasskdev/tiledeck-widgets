@@ -167,7 +167,7 @@ Two widgets are still on the list: one for **marks**, and a small **overview** t
 
 ## Credits
 
-Made by [shreyasskdev](https://github.com/shreyasskdev), who started it, [idklevi](https://github.com/idklevi) and [Nivedck](https://github.com/Nivedck). Several ideas come from [Retlab](https://github.com/dcdunkan/retlab) (GPL-3.0), another Etlab client worth a look.
+Made by [shreyasskdev](https://github.com/shreyasskdev), who started it, [idklevi](https://github.com/idklevi) and [Nivedck](https://github.com/Nivedck).
 
 [GPL-3.0](LICENSE). The bundled fonts have their own licenses in [`licenses/`](licenses).
 

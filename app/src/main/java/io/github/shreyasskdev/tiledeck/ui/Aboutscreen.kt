@@ -103,9 +103,14 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.NewReleases
+import androidx.compose.material.icons.outlined.VisibilityOff
+
+private const val REPO_URL = "https://github.com/shreyasskdev/tiledeck-widgets"
 
 private sealed interface DevState {
     data object Loading : DevState
@@ -119,6 +124,9 @@ fun AboutScreen(onBack: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     val context = LocalContext.current
     val college = remember { AttendancePrefs(context).getAccount()?.college }
+    val version = remember { appVersionName(context).substringBefore('-') }
+    // Some phones have no browser, which makes openUri throw.
+    val open = { url: String -> runCatching { uriHandler.openUri(url) }; Unit }
 
     var devState by remember { mutableStateOf<DevState>(DevState.Loading) }
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -163,33 +171,35 @@ fun AboutScreen(onBack: () -> Unit) {
                 )
             }
 
-            item { GroupLabel("App details") }
+            item { GroupLabel("App") }
             item {
                 GroupedList(
                     rows = listOf(
                         {
                             GroupedRow(
                                 position = GroupPosition.Top,
-                                title = "Endpoint",
-                                subtitle = college?.host ?: "Your college's Etlab",
-                                leading = { Icon(Icons.Outlined.Cloud, null) },
+                                title = "What's new",
+                                subtitle = "Release notes for version $version",
+                                leading = { Icon(Icons.Outlined.NewReleases, null) },
+                                onClick = { open("$REPO_URL/releases/tag/v$version") },
                             )
                         },
                         {
                             GroupedRow(
                                 position = GroupPosition.Middle,
-                                title = "Data policy",
-                                subtitle = "On-device, encrypted only",
-                                leading = { Icon(Icons.Outlined.Lock, null) },
+                                title = "Report a problem",
+                                subtitle = "Something wrong, or your college doesn't work? Tell us on GitHub",
+                                leading = { Icon(Icons.Outlined.BugReport, null) },
+                                onClick = { open("$REPO_URL/issues") },
                             )
                         },
                         {
                             GroupedRow(
                                 position = GroupPosition.Bottom,
-                                title = "Ideas from Retlab",
-                                subtitle = "Open-source Etlab client by dcdunkan, GPL-3.0",
-                                leading = { Icon(Icons.Outlined.Lightbulb, null) },
-                                onClick = { uriHandler.openUri("https://github.com/dcdunkan/retlab") },
+                                title = "Source code",
+                                subtitle = "Free and open source, GPL-3.0",
+                                leading = { Icon(Icons.Outlined.Code, null) },
+                                onClick = { open(REPO_URL) },
                             )
                         },
                     ),
@@ -197,7 +207,46 @@ fun AboutScreen(onBack: () -> Unit) {
             }
 
             item { GroupLabel("Privacy") }
-            item { PrivacyCard() }
+            item {
+                GroupedList(
+                    rows = listOf(
+                        {
+                            GroupedRow(
+                                position = GroupPosition.Top,
+                                title = "Kept on this phone",
+                                subtitle = "Your login and latest results are encrypted here",
+                                leading = { Icon(Icons.Outlined.Lock, null) },
+                            )
+                        },
+                        {
+                            GroupedRow(
+                                position = GroupPosition.Middle,
+                                title = "Login sent only to Etlab",
+                                subtitle = "${college?.host ?: "Your college's Etlab"}, or api2.students.etlab.app as a backup",
+                                leading = { Icon(Icons.Outlined.Cloud, null) },
+                            )
+                        },
+                        {
+                            GroupedRow(
+                                position = GroupPosition.Bottom,
+                                title = "No ads or tracking",
+                                subtitle = "Besides Etlab, the app only contacts GitHub, for updates and the developers list",
+                                leading = { Icon(Icons.Outlined.VisibilityOff, null) },
+                            )
+                        },
+                    ),
+                )
+            }
+
+            item {
+                Text(
+                    text = "TileDeck is unofficial. It isn't affiliated with Etlab, Etuwa Concepts or any college.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
         }
     }
 
@@ -262,7 +311,7 @@ private fun AboutHero() {
             // themed icons), in the app's own colors.
             Icon(
                 painter = painterResource(R.mipmap.ic_launcher_monochrome),
-                contentDescription = "Tiledeck logo",
+                contentDescription = "TileDeck logo",
                 tint = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(190.dp),
             )
@@ -274,7 +323,7 @@ private fun AboutHero() {
         // weight, width, roundness, grade, slant and optical size, starting a little after
         // the letter before it, so the motion travels left to right like a wave.
         AnimatedFlexText(
-            text = "Tiledeck Widgets",
+            text = "TileDeck",
             targetWeight = 700,
             initialWeight = 100,
             targetRond = 0f,
@@ -313,7 +362,7 @@ private fun AboutHero() {
         Spacer(Modifier.height(12.dp))
 
         StaticFlexText(
-            text = "Your widgets, always one glance away.",
+            text = "Know before you skip.",
             weight = 550,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -365,7 +414,7 @@ private fun DevelopersCard(state: DevState, onClick: () -> Unit) {
                         color = onContainer.copy(alpha = 0.8f),
                     )
                     DevState.Failed -> Text(
-                        text = "Couldn't load — tap to retry",
+                        text = "Couldn't load. Tap to retry.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = onContainer.copy(alpha = 0.8f),
                     )
@@ -511,35 +560,6 @@ private fun DeveloperRow(dev: Developer, position: GroupPosition, onClick: () ->
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }
-        }
-    }
-}
-
-// ───────────────────────────── Privacy ─────────────────────────────
-
-@Composable
-private fun PrivacyCard() {
-    Surface(
-        shape = AppCardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(20.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Icon(Icons.Outlined.Lock, contentDescription = null)
-            Text(
-                text = "This app fetches your current semester's attendance automatically, " +
-                        "and your calendar, assignments and marks when you open them. " +
-                        "Credentials are encrypted at rest on your device and are only ever " +
-                        "transmitted to Etlab (your college's own address, or " +
-                        "api2.students.etlab.app as a backup), never to any third party or " +
-                        "analytics service.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 }
