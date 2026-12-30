@@ -24,6 +24,7 @@ import androidx.glance.layout.size
 import androidx.glance.text.FontStyle
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import io.github.shreyasskdev.tiledeck.ui.theme.AppFont
 import io.github.shreyasskdev.tiledeck.ui.theme.appFont
 import kotlin.math.ceil
@@ -56,19 +57,36 @@ internal fun WidgetText(
         Text(text, modifier, style, maxLines)
         return
     }
+    val resources = LocalContext.current.resources
+    val sizePx = (style.fontSize?.value ?: 14f) * resources.displayMetrics.density * resources.configuration.fontScale
+    InterText(text, sizePx, style.color, style.fontWeight?.value ?: 400, style.fontStyle == FontStyle.Italic, modifier, maxLines, maxWidth, lift)
+}
+
+/** Text in Inter, whichever font is chosen. */
+@Composable
+internal fun InterText(
+    text: String,
+    sizePx: Float,
+    color: ColorProvider,
+    weight: Int = 400,
+    italic: Boolean = false,
+    modifier: GlanceModifier = GlanceModifier,
+    maxLines: Int = Int.MAX_VALUE,
+    maxWidth: Dp? = null,
+    lift: Dp = 0.dp,
+    /** Make a line that doesn't fit smaller before cutting it off, not only a long word. */
+    shrinkLine: Boolean = false,
+) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
-    val sizePx = (style.fontSize?.value ?: 14f) * density * context.resources.configuration.fontScale
-    val weight = style.fontWeight?.value ?: 400
-    val italic = style.fontStyle == FontStyle.Italic
     val widthPx = maxWidth?.let { (it.value * density).toInt().coerceAtLeast(1) }
 
     val bitmap = remember(text, sizePx, weight, italic, widthPx, maxLines) {
-        val paint = widgetTextPaint(context, sizePx, weight, italic)
+        val paint = widgetTextPaint(context, sizePx, weight, italic, AppFont.Inter)
         // A word that can't fit on a line would be split anywhere, so make it a little smaller.
         if (widthPx != null) {
-            val words = text.split(' ')
-            val smallest = sizePx * 0.7f
+            val words = if (shrinkLine) listOf(text) else text.split(' ')
+            val smallest = sizePx * if (shrinkLine) 0.8f else 0.7f
             while (paint.textSize > smallest && words.any { ceil(paint.measureText(it)) >= widthPx }) {
                 paint.textSize *= 0.97f
             }
@@ -97,17 +115,17 @@ internal fun WidgetText(
         provider = ImageProvider(bitmap),
         contentDescription = text,
         contentScale = ContentScale.Fit,
-        colorFilter = ColorFilter.tint(style.color),
+        colorFilter = ColorFilter.tint(color),
         modifier = modifier.padding(bottom = lift).size((bitmap.width / density).dp, (bitmap.height / density).dp + lift),
     )
 }
 
 /** White paint in the chosen font. */
-internal fun widgetTextPaint(context: Context, sizePx: Float, weight: Int, italic: Boolean = false): TextPaint =
+internal fun widgetTextPaint(context: Context, sizePx: Float, weight: Int, italic: Boolean = false, font: AppFont = appFont): TextPaint =
     TextPaint(TextPaint.ANTI_ALIAS_FLAG or TextPaint.SUBPIXEL_TEXT_FLAG).apply {
         color = android.graphics.Color.WHITE
         textSize = sizePx
-        if (appFont != AppFont.Inter) {
+        if (font != AppFont.Inter) {
             typeface = if (weight >= 700) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             return@apply
         }

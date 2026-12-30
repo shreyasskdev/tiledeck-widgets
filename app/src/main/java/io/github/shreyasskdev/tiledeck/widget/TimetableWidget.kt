@@ -86,7 +86,7 @@ private val PERIOD_START_TIMES = mapOf(
 )
 
 // LBSCEK standard period end times
-private val PERIOD_END_TIMES = mapOf(
+internal val PERIOD_END_TIMES = mapOf(
     1 to Pair(10, 20),
     2 to Pair(11, 20),
     3 to Pair(12, 20),
@@ -216,7 +216,7 @@ class TimetableWidget : GlanceAppWidget() {
     //  Data → pill specs
     // ─────────────────────────────────────────────────────────────────────
 
-    private fun buildPills(
+    internal fun buildPills(
         schedule: TimetableDayResult,
         knowsTimes: Boolean,
         overrides: Map<String, String>,
@@ -370,7 +370,7 @@ class TimetableWidget : GlanceAppWidget() {
      *   "PCITT501 - MACHINE LEARNING [ Theory ]RICHU NORMAN" → "MACHINE LEARNING"
      *   "CLOUD COMPUTING"                                    → "CLOUD COMPUTING"
      */
-    private fun parseSubjectName(raw: String): String {
+    internal fun parseSubjectName(raw: String): String {
         var name = raw.trim()
 
         // Strip everything from "[" onwards (type tag + faculty name)
