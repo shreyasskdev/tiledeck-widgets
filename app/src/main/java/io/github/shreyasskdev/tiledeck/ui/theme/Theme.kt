@@ -124,7 +124,10 @@ fun AttendanceTheme(
 
     val colorScheme = when {
         wallpaperColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            (if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context))
+                // Material makes these two pairs equal, but some phones send a light "background" for
+                // the dark theme, which left white text on a light page.
+                .let { it.copy(background = it.surface, onBackground = it.onSurface) }
         darkTheme -> DarkScheme
         else -> LightScheme
     }
