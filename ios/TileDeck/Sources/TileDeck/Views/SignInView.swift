@@ -3,7 +3,7 @@ import SwiftUI
 struct SignInView: View {
     @Environment(AppStore.self) private var store
 
-    @State private var selectedCollege: College = .lbscek
+    @State private var selectedCollege: College?
     @State private var showCollegePicker = false
     @State private var username = ""
     @State private var password = ""
@@ -35,13 +35,20 @@ struct SignInView: View {
                                     Text("College")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
-                                    Text(selectedCollege.name)
-                                        .font(.body.weight(.medium))
-                                        .foregroundStyle(.primary)
-                                        .multilineTextAlignment(.leading)
-                                    Text(selectedCollege.host)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
+                                    if let selectedCollege {
+                                        Text(selectedCollege.name)
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(.primary)
+                                            .multilineTextAlignment(.leading)
+                                        Text(selectedCollege.host)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    } else {
+                                        Text("Choose your college")
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(.secondary)
+                                            .multilineTextAlignment(.leading)
+                                    }
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right")
@@ -71,6 +78,7 @@ struct SignInView: View {
                         }
 
                         Button {
+                            guard let selectedCollege else { return }
                             Task {
                                 await store.signIn(
                                     college: selectedCollege,
@@ -92,10 +100,14 @@ struct SignInView: View {
                             .padding(.vertical, 14)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(store.isSigningIn || username.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
+                        .disabled(store.isSigningIn || selectedCollege == nil || username.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
                     }
 
-                    Text("Your login is stored in this device's Keychain and sent only to \(selectedCollege.host).")
+                    Text(
+                        selectedCollege.map {
+                            "Your login is stored in this device's Keychain and sent only to \($0.host)."
+                        } ?? "Your login is stored in this device's Keychain and sent only to your college's Etlab server."
+                    )
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .center)
@@ -114,7 +126,7 @@ struct SignInView: View {
 
 struct CollegePickerView: View {
     @Environment(\.dismiss) private var dismiss
-    @Binding var selected: College
+    @Binding var selected: College?
     @State private var query = ""
 
     private var filtered: [College] {
@@ -138,7 +150,7 @@ struct CollegePickerView: View {
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if college.id == selected.id {
+                        if college.id == selected?.id {
                             Image(systemName: "checkmark")
                                 .foregroundStyle(Color.accentColor)
                                 .fontWeight(.semibold)

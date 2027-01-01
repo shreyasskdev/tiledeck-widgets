@@ -57,35 +57,19 @@ actor EtlabClient {
     }
 
     func fetchAttendance(account: Account) async throws -> (attendance: AttendanceResult, timetable: TimetableResult?) {
-        let login = try await performLogin(account: account)
-        let semesterID: String
-        if !login.semesterID.isEmpty {
-            semesterID = login.semesterID
-        } else {
-            semesterID = (try? await fetchProfileSemesterID(college: account.college, token: login.accessToken)) ?? ""
+        try await withSession(account: account) { s in
+            let today = Date()
+            async let timetableTask: TimetableResult? = try? await fetchTimetable(college: account.college, token: s.accessToken)
+            async let marksTask: [Int: String] = s.semesterID.isEmpty
+                ? [:]
+                : ((try? await fetchDailyAttendance(college: account.college, token: s.accessToken, date: today, semesterID: s.semesterID)) ?? [:])
+            let attendance = try await fetchAttendanceBySubject(college: account.college, token: s.accessToken, semesterID: s.semesterID)
+
+            let rawTimetable = await timetableTask
+            let marks = await marksTask
+            let mergedTimetable = rawTimetable.map { mergeMarks(into: $0, for: today, marks: marks) }
+            return (attendance, mergedTimetable)
         }
-
-        let today = Date()
-        async let timetableTask: TimetableResult? = try? await fetchTimetable(college: account.college, token: login.accessToken)
-        async let marksTask: [Int: String] = semesterID.isEmpty
-            ? [:]
-            : ((try? await fetchDailyAttendance(college: account.college, token: login.accessToken, date: today, semesterID: semesterID)) ?? [:])
-        let attendance = try await fetchAttendanceBySubject(college: account.college, token: login.accessToken, semesterID: semesterID)
-
-        let rawTimetable = await timetableTask
-        let marks = await marksTask
-        let mergedTimetable = rawTimetable.map { mergeMarks(into: $0, for: today, marks: marks) }
-
-        if !semesterID.isEmpty {
-            session = Session(
-                collegeID: account.college.id,
-                username: account.username,
-                password: account.password,
-                accessToken: login.accessToken,
-                semesterID: semesterID
-            )
-        }
-        return (attendance, mergedTimetable)
     }
 
     func fetchMonth(account: Account, year: Int, month: Int) async throws -> MonthAttendance {

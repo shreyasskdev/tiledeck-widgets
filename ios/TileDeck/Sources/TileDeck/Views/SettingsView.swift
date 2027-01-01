@@ -16,7 +16,7 @@ struct SettingsView: View {
                         Button("Refresh now") {
                             Task { await store.refreshAttendance() }
                         }
-                        .disabled(store.isRefreshing)
+                        .disabled(store.isRefreshing || store.loginRejected)
                     }
                 }
 

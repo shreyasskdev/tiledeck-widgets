@@ -57,6 +57,7 @@ final class AppStore {
     var isRefreshing = false
     var isLoadingMonth = false
     var isLoadingCoursework = false
+    var loginRejected = false
 
     var errorMessage: String?
     var calendarError: String?
@@ -72,13 +73,18 @@ final class AppStore {
         didSet { savePrefs() }
     }
 
+    private static let attendanceForegroundMaxAge: TimeInterval = 5 * 60
+    private static let courseworkMaxAge: TimeInterval = 30 * 60
+
     private let client = EtlabClient()
     private let defaults = UserDefaults.standard
+    private var skipNextLaunchRefresh = false
 
     private enum Keys {
         static let attendance = "tiledeck.cache.attendance"
         static let timetable = "tiledeck.cache.timetable"
         static let coursework = "tiledeck.cache.coursework"
+        static let loginRejected = "tiledeck.auth.loginRejected"
         static let cutoffs = "tiledeck.prefs.cutoffs"
         static let dutyLeave = "tiledeck.prefs.dutyLeave"
         static let shortNames = "tiledeck.prefs.shortNames"
@@ -100,6 +106,10 @@ final class AppStore {
         }
 
         self.account = KeychainHelper.loadAccount()
+        self.loginRejected = self.account != nil && defaults.bool(forKey: Keys.loginRejected)
+        if self.loginRejected {
+            self.errorMessage = "Etlab rejected your saved password. Sign out and sign in again to resume refreshing."
+        }
         if let data = defaults.data(forKey: Keys.attendance) {
             self.attendance = try? JSONDecoder().decode(AttendanceResult.self, from: data)
         }
@@ -144,6 +154,9 @@ final class AppStore {
             let result = try await client.fetchAttendance(account: candidate)
             KeychainHelper.saveAccount(candidate)
             account = candidate
+            loginRejected = false
+            defaults.removeObject(forKey: Keys.loginRejected)
+            skipNextLaunchRefresh = true
             attendance = result.attendance
             timetable = result.timetable
             saveCache()
@@ -160,16 +173,35 @@ final class AppStore {
         timetable = nil
         coursework = nil
         monthCache = [:]
+        loginRejected = false
+        skipNextLaunchRefresh = false
         errorMessage = nil
         calendarError = nil
         courseworkError = nil
+        defaults.removeObject(forKey: Keys.loginRejected)
         defaults.removeObject(forKey: Keys.attendance)
         defaults.removeObject(forKey: Keys.timetable)
         defaults.removeObject(forKey: Keys.coursework)
     }
 
+    func refreshOnOpen() async {
+        if skipNextLaunchRefresh {
+            skipNextLaunchRefresh = false
+            return
+        }
+        await refreshAttendance()
+    }
+
+    func refreshOnForeground() async {
+        guard account != nil, !loginRejected else { return }
+        if let attendance, Date().timeIntervalSince(attendance.updatedAt) < Self.attendanceForegroundMaxAge {
+            return
+        }
+        await refreshAttendance()
+    }
+
     func refreshAttendance() async {
-        guard let account else { return }
+        guard let account, !loginRejected, !isRefreshing else { return }
         isRefreshing = true
         errorMessage = nil
         defer { isRefreshing = false }
@@ -180,12 +212,12 @@ final class AppStore {
             if let tt = result.timetable { timetable = tt }
             saveCache()
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = handleError(error)
         }
     }
 
     func loadMonth(year: Int, month: Int, force: Bool = false) async {
-        guard let account else { return }
+        guard let account, !loginRejected else { return }
         let key = "\(year)-\(month)"
         if !force, monthCache[key] != nil { return }
         isLoadingMonth = true
@@ -196,13 +228,13 @@ final class AppStore {
             let result = try await client.fetchMonth(account: account, year: year, month: month)
             monthCache[key] = result
         } catch {
-            calendarError = error.localizedDescription
+            calendarError = handleError(error)
         }
     }
 
     func loadCoursework(force: Bool = false) async {
-        guard let account else { return }
-        if !force, coursework != nil { return }
+        guard let account, !loginRejected, !isLoadingCoursework else { return }
+        if !force, let cw = coursework, Date().timeIntervalSince(cw.updatedAt) < Self.courseworkMaxAge { return }
         isLoadingCoursework = true
         courseworkError = nil
         defer { isLoadingCoursework = false }
@@ -214,8 +246,18 @@ final class AppStore {
                 defaults.set(data, forKey: Keys.coursework)
             }
         } catch {
-            courseworkError = error.localizedDescription
+            courseworkError = handleError(error)
         }
+    }
+
+    private func handleError(_ error: Error) -> String {
+        if let etlabError = error as? EtlabError, etlabError.isRejectedLogin {
+            loginRejected = true
+            defaults.set(true, forKey: Keys.loginRejected)
+            Task { await client.clearSession() }
+            return "\(etlabError.localizedDescription) Sign out and sign in again to resume refreshing."
+        }
+        return error.localizedDescription
     }
 
     func todaySchedule(now: Date = Date()) -> (items: [TodayScheduleItem], message: String?) {
