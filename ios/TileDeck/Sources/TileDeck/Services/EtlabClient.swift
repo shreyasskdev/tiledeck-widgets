@@ -57,7 +57,7 @@ actor EtlabClient {
     }
 
     func fetchAttendance(account: Account) async throws -> (attendance: AttendanceResult, timetable: TimetableResult?) {
-        try await withSession(account: account) { s in
+        try await withSession(account: account, requireSemester: false) { s in
             let today = Date()
             async let timetableTask: TimetableResult? = try? await fetchTimetable(college: account.college, token: s.accessToken)
             async let marksTask: [Int: String] = s.semesterID.isEmpty
@@ -137,11 +137,16 @@ actor EtlabClient {
 
     // MARK: - Session Helper
 
-    private func withSession<T: Sendable>(account: Account, _ operation: (Session) async throws -> T) async throws -> T {
+    private func withSession<T: Sendable>(
+        account: Account,
+        requireSemester: Bool = true,
+        _ operation: (Session) async throws -> T
+    ) async throws -> T {
         if let existing = session,
            existing.collegeID == account.college.id,
            existing.username == account.username,
-           existing.password == account.password {
+           existing.password == account.password,
+           !requireSemester || !existing.semesterID.isEmpty {
             do {
                 return try await operation(existing)
             } catch EtlabError.sessionExpired {
@@ -149,9 +154,14 @@ actor EtlabClient {
             }
         }
         let login = try await performLogin(account: account)
-        let semesterID = !login.semesterID.isEmpty
-            ? login.semesterID
-            : try await fetchProfileSemesterID(college: account.college, token: login.accessToken)
+        let semesterID: String
+        if !login.semesterID.isEmpty {
+            semesterID = login.semesterID
+        } else if requireSemester {
+            semesterID = try await fetchProfileSemesterID(college: account.college, token: login.accessToken)
+        } else {
+            semesterID = (try? await fetchProfileSemesterID(college: account.college, token: login.accessToken)) ?? ""
+        }
         let fresh = Session(
             collegeID: account.college.id,
             username: account.username,
