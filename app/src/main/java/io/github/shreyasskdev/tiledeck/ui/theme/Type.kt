@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 
 /**
  * Creates a Google Sans Flex [Font] with specific variable font axes:
@@ -139,14 +140,15 @@ fun appTypography(hyphenate: Boolean): Typography {
         hyphens = if (hyphenate) Hyphens.Auto else Hyphens.None,
     )
 
+    // Headings are smaller than Material's, so that they don't compete with the numbers.
     return Typography(
         displayLarge = base.displayLarge.inAppFont(),
         displayMedium = base.displayMedium.inAppFont(),
         displaySmall = base.displaySmall.inAppFont(),
-        headlineLarge = base.headlineLarge.inAppFont(),
-        headlineMedium = base.headlineMedium.inAppFont(),
-        headlineSmall = base.headlineSmall.inAppFont(),
-        titleLarge = base.titleLarge.inAppFont(),
+        headlineLarge = base.headlineLarge.inAppFont().copy(fontSize = 28.sp, lineHeight = 34.sp),
+        headlineMedium = base.headlineMedium.inAppFont().copy(fontSize = 24.sp, lineHeight = 30.sp),
+        headlineSmall = base.headlineSmall.inAppFont().copy(fontSize = 20.sp, lineHeight = 26.sp),
+        titleLarge = base.titleLarge.inAppFont().copy(fontSize = 18.sp, lineHeight = 24.sp),
         titleMedium = base.titleMedium.inAppFont(),
         titleSmall = base.titleSmall.inAppFont(),
         bodyLarge = base.bodyLarge.inAppFont(),

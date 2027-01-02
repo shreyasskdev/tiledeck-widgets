@@ -273,7 +273,7 @@ internal fun GroupLabel(text: String, modifier: Modifier = Modifier) {
     FlexText(
         text = text,
         weight = 700,
-        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
+        style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.semantics { heading() },
     )
@@ -299,7 +299,7 @@ internal fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, actions: 
                 text = title,
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
-                autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 34.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = 28.sp),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },

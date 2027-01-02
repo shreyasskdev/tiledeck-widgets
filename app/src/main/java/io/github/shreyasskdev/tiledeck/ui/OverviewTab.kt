@@ -446,7 +446,7 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, past: 
             FlexText(
                 text = if (subject.noClassesYet) "–" else "${subject.percent.percentText()}%",
                 weight = 700,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
                 color = if (subject.noClassesYet) MaterialTheme.colorScheme.onSurfaceVariant else standingColor(subject.percent, cutoffs),
             )
         }

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.shreyasskdev.tiledeck.data.Assignment
 import io.github.shreyasskdev.tiledeck.data.Coursework
 import io.github.shreyasskdev.tiledeck.data.Mark
@@ -214,7 +215,7 @@ private fun MarkList(marks: List<Mark>, empty: String) {
                     Chip(mark.obtained.ifEmpty { "--" }, ChipTone.Neutral)
                 } else {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        FlexText(text = mark.obtained, weight = 700, style = MaterialTheme.typography.headlineSmall)
+                        FlexText(text = mark.obtained, weight = 700, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 32.sp))
                         if (mark.max.isNotEmpty()) {
                             Text(
                                 " / ${mark.max}",
