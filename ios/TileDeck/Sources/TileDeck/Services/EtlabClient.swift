@@ -30,19 +30,34 @@ enum EtlabError: LocalizedError, Sendable {
     }
 }
 
-actor EtlabClient {
+/// Where attendance comes from. A protocol so that tests don't need Etlab.
+protocol EtlabSource: Sendable {
+    func fetchAttendance(account: Account) async throws -> EtlabFetch
+    func fetchMonth(account: Account, year: Int, month: Int) async throws -> MonthAttendance
+    func fetchCoursework(account: Account) async throws -> Coursework
+    func fetchSemesters(account: Account) async throws -> [Semester]
+    func fetchSemesterAttendance(account: Account, semesterID: String) async throws -> AttendanceResult
+    func fetchSemesterMarks(account: Account, semesterID: String) async throws -> Coursework
+    func clearSession() async
+}
+
+struct EtlabFetch: Sendable {
+    let attendance: AttendanceResult
+    let timetable: TimetableResult?
+    /// Empty when Etlab doesn't say which semester it is.
+    let semesterID: String
+}
+
+actor EtlabClient: EtlabSource {
     private static let userAgent = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     private static let maxSessionals = 8
 
-    private struct Session: Sendable {
-        let collegeID: String
-        let username: String
-        let password: String
+    private struct Session: Equatable, Sendable {
         let accessToken: String
-        let semesterID: String
+        var semesterID: String
     }
 
-    private var session: Session?
+    private let gate = LoginGate<Account, Session>()
     private let urlSession: URLSession
 
     init() {
@@ -52,11 +67,11 @@ actor EtlabClient {
         self.urlSession = URLSession(configuration: config)
     }
 
-    func clearSession() {
-        session = nil
+    func clearSession() async {
+        await gate.clear()
     }
 
-    func fetchAttendance(account: Account) async throws -> (attendance: AttendanceResult, timetable: TimetableResult?) {
+    func fetchAttendance(account: Account) async throws -> EtlabFetch {
         try await withSession(account: account, requireSemester: false) { s in
             let today = Date()
             async let timetableTask: TimetableResult? = try? await fetchTimetable(college: account.college, token: s.accessToken)
@@ -68,7 +83,7 @@ actor EtlabClient {
             let rawTimetable = await timetableTask
             let marks = await marksTask
             let mergedTimetable = rawTimetable.map { mergeMarks(into: $0, for: today, marks: marks) }
-            return (attendance, mergedTimetable)
+            return EtlabFetch(attendance: attendance, timetable: mergedTimetable, semesterID: s.semesterID)
         }
     }
 
@@ -119,20 +134,44 @@ actor EtlabClient {
     func fetchCoursework(account: Account) async throws -> Coursework {
         try await withSession(account: account) { s in
             async let assignmentsTask = fetchAssignments(college: account.college, token: s.accessToken)
-            async let internalsTask = fetchMarksList(college: account.college, endpoint: "resultinternal", token: s.accessToken, payload: ["sem_id": s.semesterID])
-            async let moduleTestsTask = fetchModuleTests(college: account.college, token: s.accessToken, semesterID: s.semesterID)
-            let sessionals = try await fetchSessionals(college: account.college, token: s.accessToken, semesterID: s.semesterID)
-
-            let assignments = try await assignmentsTask
-            let internals = try await internalsTask
-            let moduleTests = try await moduleTestsTask
-
-            return Coursework(
-                assignments: assignments,
-                marks: Marks(sessionals: sessionals, internals: internals, moduleTests: moduleTests),
-                updatedAt: Date()
-            )
+            let marks = try await fetchMarks(college: account.college, token: s.accessToken, semesterID: s.semesterID)
+            return Coursework(assignments: try await assignmentsTask, marks: marks, updatedAt: Date())
         }
+    }
+
+    func fetchSemesters(account: Account) async throws -> [Semester] {
+        try await withSession(account: account, requireSemester: false) { s in
+            let body = try await send("GET", college: account.college, endpoint: "semesterlist", token: s.accessToken)
+            guard let list = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]] else {
+                // An expired session answers with an object instead of a list.
+                try ensureLoggedIn(try parseObject(body, endpoint: "semesterlist"))
+                throw EtlabError.parsing("Etlab returned an unexpected response (semesterlist).")
+            }
+            return list.map { Semester(id: stringValue($0["id"]), name: stringValue($0["name"])) }
+                .filter { !$0.id.isEmpty && !$0.name.isEmpty }
+        }
+    }
+
+    /// Attendance of any semester, also a finished one.
+    func fetchSemesterAttendance(account: Account, semesterID: String) async throws -> AttendanceResult {
+        try await withSession(account: account, requireSemester: false) { s in
+            try await fetchAttendanceBySubject(college: account.college, token: s.accessToken, semesterID: semesterID)
+        }
+    }
+
+    /// Marks of any semester. Etlab's assignments aren't split by semester, so they are left out.
+    func fetchSemesterMarks(account: Account, semesterID: String) async throws -> Coursework {
+        try await withSession(account: account, requireSemester: false) { s in
+            let marks = try await fetchMarks(college: account.college, token: s.accessToken, semesterID: semesterID)
+            return Coursework(assignments: [], marks: marks, updatedAt: Date())
+        }
+    }
+
+    private func fetchMarks(college: College, token: String, semesterID: String) async throws -> Marks {
+        async let internals = fetchMarksList(college: college, endpoint: "resultinternal", token: token, payload: ["sem_id": semesterID])
+        async let moduleTests = fetchModuleTests(college: college, token: token, semesterID: semesterID)
+        let sessionals = try await fetchSessionals(college: college, token: token, semesterID: semesterID)
+        return Marks(sessionals: sessionals, internals: try await internals, moduleTests: try await moduleTests)
     }
 
     // MARK: - Session Helper
@@ -142,41 +181,42 @@ actor EtlabClient {
         requireSemester: Bool = true,
         _ operation: (Session) async throws -> T
     ) async throws -> T {
-        if let existing = session,
-           existing.collegeID == account.college.id,
-           existing.username == account.username,
-           existing.password == account.password,
-           !requireSemester || !existing.semesterID.isEmpty {
-            do {
-                return try await operation(existing)
-            } catch EtlabError.sessionExpired {
-                session = nil
-            }
+        var (session, reused) = try await gate.session(for: account) { try await self.logIn(account: account) }
+        if requireSemester && session.semesterID.isEmpty {
+            session = try await addSemester(to: session, account: account)
         }
+        do {
+            return try await operation(session)
+        } catch EtlabError.sessionExpired {
+            await gate.drop(session)
+            guard reused else { throw EtlabError.sessionExpired }
+        }
+        session = try await gate.session(for: account) { try await self.logIn(account: account) }.session
+        if requireSemester && session.semesterID.isEmpty {
+            session = try await addSemester(to: session, account: account)
+        }
+        return try await operation(session)
+    }
+
+    private func logIn(account: Account) async throws -> Session {
         let login = try await performLogin(account: account)
-        let semesterID: String
-        if !login.semesterID.isEmpty {
-            semesterID = login.semesterID
-        } else if requireSemester {
-            semesterID = try await fetchProfileSemesterID(college: account.college, token: login.accessToken)
-        } else {
-            semesterID = (try? await fetchProfileSemesterID(college: account.college, token: login.accessToken)) ?? ""
-        }
-        let fresh = Session(
-            collegeID: account.college.id,
-            username: account.username,
-            password: account.password,
-            accessToken: login.accessToken,
-            semesterID: semesterID
-        )
-        session = fresh
-        return try await operation(fresh)
+        guard login.semesterID.isEmpty else { return Session(accessToken: login.accessToken, semesterID: login.semesterID) }
+        let semesterID = try? await fetchProfileSemesterID(college: account.college, token: login.accessToken)
+        return Session(accessToken: login.accessToken, semesterID: semesterID ?? "")
+    }
+
+    private func addSemester(to session: Session, account: Account) async throws -> Session {
+        var complete = session
+        complete.semesterID = try await fetchProfileSemesterID(college: account.college, token: session.accessToken)
+        await gate.replace(session, with: complete)
+        return complete
     }
 
     // MARK: - Endpoints
 
     private func performLogin(account: Account) async throws -> (accessToken: String, semesterID: String) {
-        let (data, httpCode) = try await rawPost(
+        let (data, httpCode) = try await rawSend(
+            "POST",
             college: account.college,
             endpoint: "login",
             token: nil,
@@ -376,7 +416,11 @@ actor EtlabClient {
     // MARK: - Networking & Parsing
 
     private func post(college: College, endpoint: String, token: String, payload: [String: String]) async throws -> Data {
-        let (data, status) = try await rawPost(college: college, endpoint: endpoint, token: token, payload: payload)
+        try await send("POST", college: college, endpoint: endpoint, token: token, payload: payload)
+    }
+
+    private func send(_ method: String, college: College, endpoint: String, token: String, payload: [String: String]? = nil) async throws -> Data {
+        let (data, status) = try await rawSend(method, college: college, endpoint: endpoint, token: token, payload: payload)
         if status == 401 { throw EtlabError.sessionExpired }
         guard (200...299).contains(status) else {
             throw EtlabError.parsing("Etlab answered with an error (\(endpoint), HTTP \(status)).")
@@ -384,18 +428,18 @@ actor EtlabClient {
         return data
     }
 
-    private func rawPost(college: College, endpoint: String, token: String?, payload: [String: String]) async throws -> (Data, Int) {
+    private func rawSend(_ method: String, college: College, endpoint: String, token: String?, payload: [String: String]?) async throws -> (Data, Int) {
         guard let url = URL(string: "\(college.baseURL)/androidapp/app/\(endpoint)") else {
             throw EtlabError.parsing("Invalid server URL for \(college.name).")
         }
         var request = URLRequest(url: url)
-        request.httpMethod = "POST"
+        request.httpMethod = method
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        request.httpBody = try payload.map { try JSONSerialization.data(withJSONObject: $0) }
         let (data, response) = try await urlSession.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         return (data, code)

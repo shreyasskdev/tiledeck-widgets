@@ -1,2 +1,10 @@
 version: 1
 bundleID: io.github.shreyasskdev.tiledeck
+product: TileDeck
+infoPath: Support/TileDeck-Info.plist
+entitlementsPath: Support/TileDeck.entitlements
+iconPath: Support/AppIcon.png
+extensions:
+- product: TileDeckWidgets
+  infoPath: Support/TileDeckWidgets-Info.plist
+  entitlementsPath: Support/TileDeck.entitlements

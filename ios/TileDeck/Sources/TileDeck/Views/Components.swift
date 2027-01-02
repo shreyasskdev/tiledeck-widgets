@@ -43,6 +43,78 @@ struct AttendanceRing: View {
     }
 }
 
+/// Shown for as long as Etlab turns the saved login down, because nothing updates until it is replaced.
+struct LoginRejectedCard: View {
+    @State private var signingIn = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Your attendance isn't updating", systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.red)
+            Text("Etlab didn't accept your saved password. If you changed it, sign in with the new one.")
+                .font(.footnote)
+            Button("Sign in again") { signingIn = true }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+        .sheet(isPresented: $signingIn) { SignInView() }
+    }
+}
+
+/// Lets the student look at an earlier semester. Nothing to show while only one is known.
+struct SemesterPicker: View {
+    @Environment(AppStore.self) private var store
+
+    var body: some View {
+        if store.semesters.count > 1, let shown = store.shownSemester {
+            Menu {
+                Picker("Semester", selection: Binding(get: { shown }, set: { store.selectSemester($0) })) {
+                    ForEach(store.semesters) { Text(title($0)).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(title(shown))
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(.secondary.opacity(0.12), in: Capsule())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func title(_ semester: Semester) -> String {
+        semester.number.map { "Semester \($0)" } ?? semester.name
+    }
+}
+
+/// A page without content that can still be pulled down to refresh.
+struct EmptyPage: View {
+    let title: String
+    let icon: String
+    var text: String?
+    var retry: (() -> Void)?
+
+    var body: some View {
+        ScrollView {
+            ContentUnavailableView {
+                Label(title, systemImage: icon)
+            } description: {
+                if let text { Text(text) }
+            } actions: {
+                if let retry { Button("Try again", action: retry).buttonStyle(.bordered) }
+            }
+            .padding(.top, 60)
+        }
+    }
+}
+
 struct ErrorBanner: View {
     let message: String
     var onDismiss: (() -> Void)?
@@ -61,6 +133,7 @@ struct ErrorBanner: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityLabel("Dismiss")
             }
         }
         .padding(12)

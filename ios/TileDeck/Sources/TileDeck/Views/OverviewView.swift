@@ -5,6 +5,8 @@ struct OverviewView: View {
     @State private var selectedSubject: SubjectAttendance?
     @State private var sortLowestFirst = false
 
+    private var isPast: Bool { store.pastSemester != nil }
+
     private var sortedSubjects: [SubjectAttendance] {
         guard let list = store.displayedAttendance?.subjects else { return [] }
         if !sortLowestFirst { return list }
@@ -19,15 +21,24 @@ struct OverviewView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    if let error = store.errorMessage {
-                        ErrorBanner(message: error) { store.errorMessage = nil }
+                    if store.loginRejected {
+                        LoginRejectedCard()
+                    } else if let error = isPast ? store.pastError : store.errorMessage {
+                        ErrorBanner(message: error) {
+                            store.errorMessage = nil
+                            store.pastError = nil
+                        }
                     }
+
+                    SemesterPicker()
 
                     if let data = store.displayedAttendance {
                         overallCard(data)
-                        todayCard()
+                        if !isPast {
+                            TimelineView(.everyMinute) { todayCard(now: $0.date) }
+                        }
                         subjectsSection
-                    } else if store.isRefreshing {
+                    } else if isPast ? store.isLoadingPast : store.isRefreshing {
                         ProgressView("Loading attendance...")
                             .padding(.top, 80)
                     } else {
@@ -44,7 +55,10 @@ struct OverviewView: View {
             }
             .navigationTitle("Overview")
             .refreshable {
-                await store.refreshAttendance()
+                await store.refreshShown()
+            }
+            .task(id: store.pastSemester) {
+                await store.loadPastAttendance()
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -69,7 +83,7 @@ struct OverviewView: View {
                 }
             }
             .sheet(item: $selectedSubject) { subject in
-                SubjectDetailSheet(subject: subject)
+                SubjectDetailSheet(subject: subject, isPast: isPast)
             }
         }
     }
@@ -90,12 +104,14 @@ struct OverviewView: View {
                 Text("\(data.totalPresent) / \(data.totalHours) hours")
                     .font(.title3.weight(.semibold))
                     .monospacedDigit()
-                Text(advice.longText)
+                Text(isPast ? "This semester is over" : advice.longText)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Text("Updated \(data.updatedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                TimelineView(.everyMinute) { _ in
+                    Text(updatedText(data.updatedAt))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
         }
@@ -103,14 +119,14 @@ struct OverviewView: View {
         .background(.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 20))
     }
 
-    private func todayCard() -> some View {
-        let schedule = store.todaySchedule()
+    private func todayCard(now: Date) -> some View {
+        let schedule = store.todaySchedule(now: now)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Today")
                     .font(.headline)
                 Spacer()
-                Text(Date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                Text(now.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -191,7 +207,7 @@ struct OverviewView: View {
                                     .font(.caption)
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
-                                AdvicePill(advice: advice)
+                                if !isPast { AdvicePill(advice: advice) }
                             }
                         }
                         Spacer()
@@ -212,6 +228,8 @@ struct SubjectDetailSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let subject: SubjectAttendance
+    /// A finished semester has no classes left to attend or skip.
+    let isPast: Bool
     @State private var customShortName = ""
 
     var body: some View {
@@ -232,9 +250,11 @@ struct SubjectDetailSheet: View {
                                 .foregroundStyle(.secondary)
                             Text("\(subject.present) attended of \(subject.total)")
                                 .font(.headline)
-                            Text(advice.longText)
-                                .font(.subheadline)
-                                .foregroundStyle(advice.standing.color)
+                            if !isPast {
+                                Text(advice.longText)
+                                    .font(.subheadline)
+                                    .foregroundStyle(advice.standing.color)
+                            }
                         }
                     }
                     .padding(.vertical, 6)
@@ -242,11 +262,11 @@ struct SubjectDetailSheet: View {
 
                 Section("Cutoffs") {
                     LabeledContent("Safe (\(store.cutoffs.safe)%)") {
-                        Text(advice.neededForSafe > 0 ? "Attend \(advice.neededForSafe)" : "Skip \(advice.canSkip)")
+                        Text(cutoffText(needed: advice.neededForSafe, spare: advice.canSkip))
                             .foregroundStyle(advice.neededForSafe > 0 ? .red : .green)
                     }
                     LabeledContent("Excellent (\(store.cutoffs.excellent)%)") {
-                        Text(advice.neededForExcellent > 0 ? "Attend \(advice.neededForExcellent)" : "Skip \(advice.canSkipExcellent)")
+                        Text(cutoffText(needed: advice.neededForExcellent, spare: advice.canSkipExcellent))
                             .foregroundStyle(advice.neededForExcellent > 0 ? .orange : .green)
                     }
                     if let dp = subject.dutyPresent, let dt = subject.dutyTotal, dp != subject.present {
@@ -277,5 +297,10 @@ struct SubjectDetailSheet: View {
                 customShortName = store.shortNames[subject.code.uppercased()] ?? ""
             }
         }
+    }
+
+    private func cutoffText(needed: Int, spare: Int) -> String {
+        if isPast { return needed > 0 ? "Not reached" : "Reached" }
+        return needed > 0 ? "Attend \(needed)" : "Skip \(spare)"
     }
 }
