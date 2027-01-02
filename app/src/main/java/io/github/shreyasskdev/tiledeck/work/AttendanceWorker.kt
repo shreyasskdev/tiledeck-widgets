@@ -15,6 +15,7 @@ import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.isRejectedLogin
 import io.github.shreyasskdev.tiledeck.ui.refreshAttendanceWidgets
 import kotlinx.coroutines.CancellationException
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
 class AttendanceWorker(appContext: Context, params: WorkerParameters) :
@@ -24,6 +25,10 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
         val prefs = AttendancePrefs(applicationContext)
         val account = prefs.getAccount() ?: return Result.failure()
         if (prefs.updatesStopped()) return Result.failure()
+        if (canSkipAtNight(LocalTime.now(), System.currentTimeMillis() - prefs.getLastUpdated())) {
+            refreshAttendanceWidgets(applicationContext)   // they show how old the numbers are
+            return Result.success()
+        }
 
         return try {
             val repo = etlabSource(account.college)

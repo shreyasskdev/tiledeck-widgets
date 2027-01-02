@@ -22,3 +22,9 @@
 
 -keep class io.github.shreyasskdev.tiledeck.data.** { *; }
 -keepclassmembers class io.github.shreyasskdev.tiledeck.data.** { *; }
+
+# Debug messages are for development. Warnings and errors stay.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

@@ -135,7 +135,7 @@ Your login stays in the device's keychain and goes only to your college's Etlab.
 ## Under the hood
 
 - **Sign-in and data:** the app talks to your college's Etlab API directly. If that is unreachable or sends something unusable, it tries the API of Etlab's newer student app.
-- **Refresh:** a background job fetches new data every hour. You can change that to 2, 4, 12 or 24 hours in Settings. Opening the app also refreshes when the data is more than 15 minutes old. After three failed logins the background job stops and the widgets ask you to sign in again, so an old password isn't sent over and over.
+- **Refresh:** a background job fetches new data every hour. You can change that to 2, 4, 12 or 24 hours in Settings. Between 11 pm and 6 am it pauses if it already has data from that evening. Opening the app also refreshes when the data is more than 15 minutes old. After three failed logins the background job stops and the widgets ask you to sign in again, so an old password isn't sent over and over.
 - **Built with** Kotlin, Jetpack Compose and Material 3, Glance for the widgets, WorkManager for the background job, and Retrofit with OkHttp for the network.
 
 <details>

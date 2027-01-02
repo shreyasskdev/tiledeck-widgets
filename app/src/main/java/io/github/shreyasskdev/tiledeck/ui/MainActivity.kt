@@ -68,7 +68,6 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.glance.appwidget.updateAll
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import io.github.shreyasskdev.tiledeck.AppScope
 import io.github.shreyasskdev.tiledeck.data.ApkDownloader
@@ -229,9 +228,6 @@ suspend fun refreshAttendanceWidgets(context: Context) {
             }
         }
 
-        AttendanceWidget().updateAll(appContext)
-        TotalPercentageWidget().updateAll(appContext)
-        TimetableWidget().updateAll(appContext)
         val styledTimetables = refreshStyledWidgets(appContext)
 
         // Keep the clock-driven timetable updates (period highlight, header) ticking.
