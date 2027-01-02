@@ -23,9 +23,7 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         val prefs = AttendancePrefs(applicationContext)
         val account = prefs.getAccount() ?: return Result.failure()
-        // The password was probably changed. More wrong tries could lock the student out of Etlab,
-        // so wait until they sign in again.
-        if (prefs.getRejectedLogins() >= MAX_REJECTED_LOGINS) return Result.failure()
+        if (prefs.updatesStopped()) return Result.failure()
 
         return try {
             val repo = etlabSource(account.college)
@@ -37,7 +35,8 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
         } catch (e: Exception) {
             when {
                 e.isRejectedLogin -> {
-                    prefs.addRejectedLogin()
+                    prefs.addRejectedLogin(account)
+                    if (prefs.updatesStopped()) refreshAttendanceWidgets(applicationContext)   // they say so too
                     Result.failure()
                 }
                 e is TooManyLoginsException -> Result.failure()   // the next regular refresh is soon enough
@@ -48,7 +47,6 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
     }
 
     companion object {
-        private const val MAX_REJECTED_LOGINS = 3
         private const val PERIODIC_WORK_NAME = "attendance_periodic_refresh"
 
         fun schedulePeriodic(context: Context, intervalMinutes: Long? = null) {

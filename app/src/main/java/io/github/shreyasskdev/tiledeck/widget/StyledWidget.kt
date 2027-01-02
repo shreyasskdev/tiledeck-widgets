@@ -47,7 +47,6 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.unit.ColorProvider
-import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.R
 import io.github.shreyasskdev.tiledeck.ui.MainActivity
 
@@ -126,6 +125,9 @@ private class Frame(val scale: Float, val width: Float, val height: Float) {
 
 private const val PADDING = 16f
 
+/** Height of the line under a widget whose numbers have stopped updating. */
+private const val STOPPED_NOTE = 19f
+
 @Composable
 private fun Frame.Card(design: WidgetDesign, data: WidgetData?) {
     val open = actionStartActivity(Intent(LocalContext.current, MainActivity::class.java))
@@ -138,24 +140,38 @@ private fun Frame.Card(design: WidgetDesign, data: WidgetData?) {
         modifier = GlanceModifier.fillMaxSize().background(ImageProvider(background)).padding(PADDING.u).clickable(open),
         contentAlignment = Alignment.Center,
     ) {
-        when {
-            data == null -> Message("TileDeck", if (design.kind == WidgetKind.Timetable) "Sign in to see your classes" else "Sign in to see your attendance")
-            design.kind == WidgetKind.Attendance && data.subjects.isEmpty() -> Message("Attendance", "No subjects yet")
-            design.kind == WidgetKind.Timetable && data.day.message != null -> Day(data.day, data.day.message)
-            else -> when (design) {
-                WidgetDesign.RingsAdvice -> RingsAdvice(data)
-                WidgetDesign.Rings -> Rings(data)
-                WidgetDesign.SubjectList -> SubjectList(data)
-                WidgetDesign.SubjectBars -> SubjectBars(data)
-                WidgetDesign.MostUrgent -> MostUrgent(data)
-                WidgetDesign.UpNext -> UpNext(data.day)
-                WidgetDesign.DayCalendar -> DayCalendar(data.day)
-                WidgetDesign.DayGrid -> DayGrid(data.day)
-                WidgetDesign.FullDay -> FullDay(data.day)
-                WidgetDesign.TotalRing -> TotalRing(data.total)
-                WidgetDesign.TotalColor -> TotalColor(data.total)
-                WidgetDesign.TotalBar -> TotalBar(data.total)
+        if (data?.stopped != true) {
+            Content(design, data)
+        } else {
+            val room = Frame(scale, width, height - STOPPED_NOTE)
+            Column(GlanceModifier.fillMaxSize()) {
+                Box(GlanceModifier.fillMaxWidth().defaultWeight(), contentAlignment = Alignment.Center) { room.Content(design, data) }
+                Gap(5f)
+                Label("Sign in again to update", 11f, if (design == WidgetDesign.TotalColor) White else RedText, 650, maxWidth = inner)
             }
+        }
+    }
+}
+
+@Composable
+private fun Frame.Content(design: WidgetDesign, data: WidgetData?) {
+    when {
+        data == null -> Message("TileDeck", if (design.kind == WidgetKind.Timetable) "Sign in to see your classes" else "Sign in to see your attendance")
+        design.kind == WidgetKind.Attendance && data.subjects.isEmpty() -> Message("Attendance", "No subjects yet")
+        design.kind == WidgetKind.Timetable && data.day.message != null -> Day(data.day, data.day.message)
+        else -> when (design) {
+            WidgetDesign.RingsAdvice -> RingsAdvice(data)
+            WidgetDesign.Rings -> Rings(data)
+            WidgetDesign.SubjectList -> SubjectList(data)
+            WidgetDesign.SubjectBars -> SubjectBars(data)
+            WidgetDesign.MostUrgent -> MostUrgent(data)
+            WidgetDesign.UpNext -> UpNext(data.day)
+            WidgetDesign.DayCalendar -> DayCalendar(data.day)
+            WidgetDesign.DayGrid -> DayGrid(data.day)
+            WidgetDesign.FullDay -> FullDay(data.day)
+            WidgetDesign.TotalRing -> TotalRing(data.total)
+            WidgetDesign.TotalColor -> TotalColor(data.total)
+            WidgetDesign.TotalBar -> TotalBar(data.total)
         }
     }
 }
@@ -174,7 +190,7 @@ private fun Frame.Rings(data: WidgetData) {
     Column(GlanceModifier.fillMaxSize()) {
         // Red alone shouldn't be the only sign of a problem.
         val low = data.subjects.count { it.tone == Tone.Low }
-        TitleRow("Attendance", "${data.total.percent.percentText()}%" + if (low > 0) "  •  $low low" else "")
+        TitleRow("Attendance", data.total.percentage + if (low > 0) "  •  $low low" else "")
         rows.forEach { row ->
             Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                 row.forEach { subject ->
@@ -228,7 +244,7 @@ private fun Frame.SubjectList(data: WidgetData) {
                     Spacer(GlanceModifier.defaultWeight())
                     Label(subject.advice, 11f, Dim, maxWidth = 66f)
                     Box(GlanceModifier.width(50.u), contentAlignment = Alignment.CenterEnd) {
-                        Label("${subject.percent.percentText()}%", size, subject.tone.textColor, 650)
+                        Label(subject.percentage, size, subject.tone.textColor, 650)
                     }
                 }
             }
@@ -247,7 +263,7 @@ private fun Frame.SubjectBars(data: WidgetData) {
             Column {
                 Label("Attendance", 13f, Dim, 650)
                 Gap(6f)
-                Label("${data.total.percent.percentText()}%", 44f, Ink, 300)
+                Label(data.total.percentage, 44f, Ink, 300)
             }
             Spacer(GlanceModifier.defaultWeight())
             Ring(58f, 8f, data.total.percent, data.total.tone.color)
@@ -261,7 +277,7 @@ private fun Frame.SubjectBars(data: WidgetData) {
                         Spacer(GlanceModifier.defaultWeight())
                         if (compact) Label(subject.advice, 11f, Dim, maxWidth = 62f)
                         Box(GlanceModifier.width(50.u), contentAlignment = Alignment.CenterEnd) {
-                            Label("${subject.percent.percentText()}%", 13.5f, Ink, 650)
+                            Label(subject.percentage, 13.5f, Ink, 650)
                         }
                     }
                     Gap(if (compact) 3f else 5f)
@@ -289,7 +305,7 @@ private fun Frame.MostUrgent(data: WidgetData) {
         Spacer(GlanceModifier.defaultWeight())
         Label(subject.name, 16f, Ink, 650, maxWidth = inner, lines = 2)
         Gap(5f)
-        Label("${subject.percent.percentText()}%", 40f, Ink, 300)
+        Label(subject.percentage, 40f, Ink, 300)
         Gap(7f)
         Label(subject.longAdvice, 12f, Dim, maxWidth = inner)
     }
@@ -301,9 +317,9 @@ private fun Frame.MostUrgent(data: WidgetData) {
 private fun Frame.TotalRing(total: TotalRow) {
     Ring(minOf(inner, height - 2 * PADDING), 15f, total.percent, total.tone.color) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(total.percent.percentText(), 30f, Ink, 650)
+            Label(total.number, 30f, Ink, 650)
             Gap(3f)
-            Label(if (total.tone == Tone.Low) "Low" else "percent", 11f, if (total.tone == Tone.Low) RedText else Dim, if (total.tone == Tone.Low) 650 else 400)
+            Label(if (total.tone == Tone.Low) "Low" else if (total.number == "–") "No classes" else "percent", 11f, if (total.tone == Tone.Low) RedText else Dim, if (total.tone == Tone.Low) 650 else 400)
         }
     }
 }
@@ -313,7 +329,7 @@ private fun Frame.TotalColor(total: TotalRow) {
     Column(GlanceModifier.fillMaxSize()) {
         Label("Attendance", 15f, White, 650)
         Gap(7f)
-        Label("${total.percent.percentText()}%", 44f, White, 300, maxWidth = inner)
+        Label(total.percentage, 44f, White, 300, maxWidth = inner)
         Spacer(GlanceModifier.defaultWeight())
         if (total.tone != Tone.None) {
             Label(if (total.tone == Tone.Low) "Low" else "On track", 13f, White, 650)
@@ -328,9 +344,9 @@ private fun Frame.TotalBar(total: TotalRow) {
     Column(GlanceModifier.fillMaxSize()) {
         Label(if (total.tone == Tone.Low) "Low attendance" else "Attendance", 13f, total.tone.textColor, 650)
         Spacer(GlanceModifier.defaultWeight())
-        Label("${total.percent.percentText()}%", 40f, Ink, 600, maxWidth = inner)
+        Label(total.percentage, 40f, Ink, 600, maxWidth = inner)
         Gap(6f)
-        Label("${total.present} of ${total.hours} hours", 12f, Dim, maxWidth = inner)
+        Label(if (total.tone == Tone.None) total.longAdvice else "${total.present} of ${total.hours} hours", 12f, Dim, maxWidth = inner)
         Gap(9f)
         Bar(inner, 6f, total.percent, total.tone.color)
     }
@@ -512,7 +528,7 @@ private fun ColumnScope.ListItem(index: Int, content: @Composable () -> Unit) {
 
 @Composable
 private fun Frame.SubjectRing(subject: SubjectRow, size: Float) = Ring(size, size * 0.12f, subject.percent, subject.tone.color) {
-    Label(subject.percent.percentText(), size * 0.27f, Ink, 650)
+    Label(subject.number, size * 0.27f, Ink, 650)
 }
 
 @Composable

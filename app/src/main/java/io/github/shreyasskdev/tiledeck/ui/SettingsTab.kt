@@ -2,6 +2,10 @@
 
 package io.github.shreyasskdev.tiledeck.ui
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material.icons.outlined.Share
+import android.content.Intent
+import android.content.Context
 import io.github.shreyasskdev.tiledeck.ui.theme.hasWallpaperColors
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.outlined.Palette
@@ -131,6 +135,9 @@ internal fun SettingsTab(
                 ActionTile(Icons.Outlined.Widgets, "Add widgets", onOpenWidgets, Modifier.weight(1f).fillMaxHeight())
                 ActionTile(Icons.Outlined.Info, "About", onOpenAbout, Modifier.weight(1f).fillMaxHeight())
             }
+            Spacer(Modifier.height(8.dp))
+            val context = LocalContext.current
+            ActionTile(Icons.Outlined.Share, "Share TileDeck with friends", { shareApp(context) }, Modifier.fillMaxWidth())
         }
 
         item {
@@ -663,4 +670,15 @@ private fun relativeTime(epochMs: Long): String {
         minutes < 60 * 24 -> "${minutes / 60}h ago"
         else -> "${minutes / (60 * 24)}d ago"
     }
+}
+
+private const val INSTALL_PAGE = "https://tiledeck.github.io/"
+
+/** Opens Android's share menu with a short message and the page that explains how to install the app. */
+private fun shareApp(context: Context) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TITLE, "Share TileDeck")
+        .putExtra(Intent.EXTRA_TEXT, "See your Etlab attendance and timetable on your home screen with TileDeck. Install it here: $INSTALL_PAGE")
+    context.startActivity(Intent.createChooser(send, null))
 }

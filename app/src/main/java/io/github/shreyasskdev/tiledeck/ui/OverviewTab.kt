@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -49,6 +51,7 @@ import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.data.AttendanceAdvice
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
 import io.github.shreyasskdev.tiledeck.data.Cutoffs
+import io.github.shreyasskdev.tiledeck.data.SkipPlan
 import io.github.shreyasskdev.tiledeck.data.Standing
 import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
 import io.github.shreyasskdev.tiledeck.data.adviseAttendance
@@ -59,10 +62,14 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 internal fun OverviewTab(
     result: AttendanceResult?,
+    semesters: SemesterState,
     updatedText: String,
     loading: Boolean,
     nameOverrides: Map<String, String>,
@@ -74,6 +81,10 @@ internal fun OverviewTab(
     onRefresh: () -> Unit,
     /** The sign-in form while nobody is signed in, otherwise null. */
     signInCard: (@Composable () -> Unit)?,
+    loginRejected: Boolean,
+    onSignInAgain: () -> Unit,
+    /** What missing the next day of classes would do, or null when that can't be told. */
+    skipPlan: SkipPlan?,
 ) {
     val subjects = result?.subjects.orEmpty()
     val hasSubjects = result != null && subjects.isNotEmpty()
@@ -90,7 +101,18 @@ internal fun OverviewTab(
 
         item { RefreshBar(updatedText, loading, onRefresh) }
 
-        if (result != null) item { TotalCard(result.overallPercent, result.noClassesYet, cutoffs) }
+        if (loginRejected) item { LoginRejectedCard(onSignInAgain) }
+
+        val past = semesters.past != null
+        if (semesters.shown != null) item { SemesterBar(semesters) }
+
+        if (past) {
+            val saved = result
+            pageNotice(true, "", semesters.loading, semesters.error, saved?.updatedAt, semesters::retry)
+            if (saved == null) return@LazyColumn
+        }
+
+        if (result != null) item { TotalCard(result.overallPercent, result.noClassesYet, past, cutoffs) }
 
         if (includeDutyLeave != null) {
             item {
@@ -112,26 +134,116 @@ internal fun OverviewTab(
                 StatsRow(
                     Stat(subjects.size, "Subjects"),
                     Stat(started.size - atRisk, "Safe"),
-                    Stat(atRisk, "At risk", bad = atRisk > 0),
+                    Stat(atRisk, if (past) "Low" else "At risk", bad = atRisk > 0),
                 )
+            }
+
+            if (skipPlan != null) {
+                item { SkipCard(skipPlan, cutoffs) { subject -> subjectLabel(subject, nameOverrides, useCustomNames) } }
             }
 
             item {
                 Section("Subjects") {
                     TileColumn(subjects.size) { index, position ->
                         val subject = subjects[index]
-                        val override = nameOverrides[subject.code]
-                        val label = when {
-                            useCustomNames && !override.isNullOrBlank() -> override
-                            subject.name.isNotBlank() -> subject.name
-                            else -> subject.code
-                        }
-                        SubjectCard(subject, label, cutoffs, groupShape(position))
+                        SubjectCard(subject, subjectLabel(subject, nameOverrides, useCustomNames), past, cutoffs, groupShape(position))
                     }
                 }
             }
         } else {
             item { EmptyState() }
+        }
+    }
+}
+
+private fun subjectLabel(subject: SubjectAttendance, overrides: Map<String, String>, useCustomNames: Boolean): String {
+    val override = overrides[subject.code]
+    return when {
+        useCustomNames && !override.isNullOrBlank() -> override
+        subject.name.isNotBlank() -> subject.name
+        else -> subject.code
+    }
+}
+
+@Composable
+private fun LoginRejectedCard(onSignInAgain: () -> Unit) {
+    val content = MaterialTheme.colorScheme.onErrorContainer
+    AppCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
+        Text("Your attendance isn't updating", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = content)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Etlab didn't accept your saved password. If you changed it, enter the new one in Settings.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = content,
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onSignInAgain,
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+        ) { Text("Sign in again") }
+    }
+}
+
+// ───────────────────────────── Skipping a day ─────────────────────────────
+
+@Composable
+private fun SkipCard(plan: SkipPlan, cutoffs: Cutoffs, label: (SubjectAttendance) -> String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    val tomorrow = plan.date == LocalDate.now().plusDays(1)
+    val day = if (tomorrow) "tomorrow" else plan.date.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH))
+    val drops = plan.subjects.filter { it.dropsBelow(cutoffs.safe) }
+    val alreadyLow = plan.subjects.filter { it.subject.percent < cutoffs.safe }
+
+    AppCard(
+        modifier = Modifier
+            .clip(AppCardShape)
+            .clickable(enabled = plan.subjects.isNotEmpty(), onClickLabel = if (open) "Hide subjects" else "Show subjects") { open = !open },
+    ) {
+        Text("What if I skip $day?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        FlexText(
+            text = "${plan.overallBefore.percentText()}% → ${plan.overallAfter.percentText()}%",
+            weight = 700,
+            style = MaterialTheme.typography.headlineMedium,
+            color = if (plan.overallAfter < cutoffs.safe) scheme.error else scheme.onSurface,
+            modifier = Modifier.semantics {
+                contentDescription = "Overall from ${plan.overallBefore.percentText()} to ${plan.overallAfter.percentText()} percent"
+            },
+        )
+        Spacer(Modifier.height(4.dp))
+        val missed = "You'd miss ${classes(plan.classes)}."
+        Text(
+            when {
+                drops.size == 1 -> "$missed ${label(drops[0].subject)} would drop below ${cutoffs.safe}%."
+                drops.isNotEmpty() -> "$missed ${drops.size} subjects would drop below ${cutoffs.safe}%."
+                alreadyLow.size == 1 -> "$missed ${label(alreadyLow[0].subject)} is already below ${cutoffs.safe}%."
+                alreadyLow.isNotEmpty() -> "$missed ${alreadyLow.size} subjects are already below ${cutoffs.safe}%."
+                plan.subjects.isEmpty() -> missed
+                else -> "$missed These subjects would all stay at ${cutoffs.safe}% or above."
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (drops.isNotEmpty()) scheme.error else scheme.onSurfaceVariant,
+        )
+        AnimatedVisibility(open) {
+            Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                plan.subjects.forEach { skipped ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            label(skipped.subject) + if (skipped.classes > 1) " (${skipped.classes} classes)" else "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FlexText(
+                            text = "${skipped.subject.percent.percentText()}% → ${skipped.after.percentText()}%",
+                            weight = 600,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (skipped.after < cutoffs.safe) scheme.error else scheme.onSurface,
+                        )
+                    }
+                }
+                Hint("From your timetable, which doesn't know about holidays.")
+            }
         }
     }
 }
@@ -180,7 +292,7 @@ private fun RefreshBar(updatedText: String, loading: Boolean, onRefresh: () -> U
 }
 
 @Composable
-private fun TotalCard(overall: Double, noClassesYet: Boolean, cutoffs: Cutoffs) {
+private fun TotalCard(overall: Double, noClassesYet: Boolean, past: Boolean, cutoffs: Cutoffs) {
     val onTrack = overall >= cutoffs.safe
     AppCard(modifier = Modifier.semantics(mergeDescendants = true) {}) {
         FlowRow(
@@ -191,14 +303,15 @@ private fun TotalCard(overall: Double, noClassesYet: Boolean, cutoffs: Cutoffs) 
         ) {
             Text("Overall attendance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             when {
-                noClassesYet -> Chip("No classes yet", ChipTone.Neutral)
+                noClassesYet -> Chip(if (past) "No classes" else "No classes yet", ChipTone.Neutral)
+                past && onTrack -> Chip("Safe", ChipTone.Good)
                 onTrack -> Chip("On track", ChipTone.Good)
                 else -> Chip("Low attendance", ChipTone.Bad)
             }
         }
         LimitTextScale {
             FlexText(
-                text = "${overall.percentText()}%",
+                text = if (noClassesYet) "–" else "${overall.percentText()}%",
                 weight = 700,
                 style = MaterialTheme.typography.displayLarge.copy(letterSpacing = (-0.03).em),
             )
@@ -277,7 +390,7 @@ internal fun StatsRow(vararg stats: Stat) {
 // ───────────────────────────── Subjects ─────────────────────────────
 
 @Composable
-private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoffs: Cutoffs, shape: Shape) {
+private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, past: Boolean, cutoffs: Cutoffs, shape: Shape) {
     var open by rememberSaveable(subject.code) { mutableStateOf(false) }
     val advice = adviseAttendance(subject.present, subject.total, cutoffs)
     val low = subject.percent < cutoffs.safe && !subject.noClassesYet
@@ -287,7 +400,7 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
         contentPadding = 16.dp,
         modifier = Modifier
             .clip(shape)
-            .clickable(onClickLabel = if (open) "Hide advice" else "Show advice") { open = !open },
+            .clickable(enabled = !past, onClickLabel = if (open) "Hide advice" else "Show advice") { open = !open },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -308,7 +421,7 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
             }
             Spacer(Modifier.size(12.dp))
             FlexText(
-                text = "${subject.percent.percentText()}%",
+                text = if (subject.noClassesYet) "–" else "${subject.percent.percentText()}%",
                 weight = 700,
                 style = MaterialTheme.typography.titleLarge,
                 color = if (subject.noClassesYet) MaterialTheme.colorScheme.onSurfaceVariant else standingColor(subject.percent, cutoffs),
@@ -326,11 +439,12 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
         ) {
             Text(
                 modifier = Modifier.weight(1f),
-                text = if (subject.noClassesYet) "No classes yet" else "${subject.present} of ${subject.total} hours attended",
+                text = if (subject.noClassesYet) (if (past) "No classes" else "No classes yet") else "${subject.present} of ${subject.total} hours attended",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FlexText(
+            // How many classes to attend or skip means nothing once the semester is over.
+            if (!past) FlexText(
                 text = shortAdvice(advice),
                 weight = 600,
                 style = MaterialTheme.typography.labelLarge,
@@ -338,7 +452,7 @@ private fun SubjectCard(subject: SubjectAttendance, displayLabel: String, cutoff
             )
         }
 
-        AnimatedVisibility(open) {
+        AnimatedVisibility(open && !past) {
             Surface(
                 shape = ControlShape,
                 color = if (low) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,

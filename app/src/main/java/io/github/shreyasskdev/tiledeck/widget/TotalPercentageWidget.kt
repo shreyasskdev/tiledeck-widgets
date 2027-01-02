@@ -75,7 +75,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
             val result = if (hasCredentials) prefs.getLastResultForDisplay() else null
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result, prefs.getCutoffs().safe)
+                WidgetContent(hasCredentials, result, prefs.getCutoffs().safe, prefs.updatesStopped())
             }
         }
     }
@@ -92,7 +92,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
             val result = if (hasCredentials) prefs.getLastResultForDisplay() else null
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result, prefs.getCutoffs().safe)
+                WidgetContent(hasCredentials, result, prefs.getCutoffs().safe, prefs.updatesStopped())
             }
         }
     }
@@ -103,6 +103,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
         hasCredentials: Boolean,
         result: AttendanceResult?,
         safePercent: Int,
+        stopped: Boolean,
     ) {
         val context = LocalContext.current
         val clickAction = actionStartActivity(Intent(context, MainActivity::class.java))
@@ -143,11 +144,11 @@ class TotalPercentageWidget : GlanceAppWidget() {
             } else {
                 val percent = result.overallPercent
                 val isGood = percent >= safePercent || result.noClassesYet
-                val statusLabel = if (result.noClassesYet) "No classes" else if (isGood) "On Track" else "Low"
+                val statusLabel = if (stopped) "Sign in again" else if (result.noClassesYet) "No classes" else if (isGood) "On Track" else "Low"
 
-                val badgeBg = if (isGood) GlanceTheme.colors.primaryContainer
+                val badgeBg = if (isGood && !stopped) GlanceTheme.colors.primaryContainer
                 else GlanceTheme.colors.errorContainer
-                val badgeFg = if (isGood) GlanceTheme.colors.onPrimaryContainer
+                val badgeFg = if (isGood && !stopped) GlanceTheme.colors.onPrimaryContainer
                 else GlanceTheme.colors.onErrorContainer
 
                 Column(
@@ -167,7 +168,7 @@ class TotalPercentageWidget : GlanceAppWidget() {
                     Spacer(modifier = GlanceModifier.height(4.dp))
 
                     Text(
-                        text = "${percent.percentText()}%",
+                        text = if (result.noClassesYet) "–" else "${percent.percentText()}%",
                         style = TextStyle(
                             color = GlanceTheme.colors.onSurface,
                             fontSize = 32.sp,

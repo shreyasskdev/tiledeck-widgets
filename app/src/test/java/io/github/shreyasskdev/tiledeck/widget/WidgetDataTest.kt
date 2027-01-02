@@ -22,6 +22,13 @@ class WidgetDataTest {
         assertEquals((1..6).map { "S$it" }, lowestSubjects(seven, 6).map { it.name })
     }
 
+    @Test fun `a dash stands in until the first class`() {
+        assertEquals("–", subject("NEW", 0, 0).percentage)
+        assertEquals("0.0%", subject("MISSED", 0, 3).percentage)
+        assertEquals("90.0%", subject("S", 9, 10).percentage)
+        assertEquals("a percentage without counts is still shown", "80.0%", SubjectRow("S", "S", 80.0, Tone.None, "", "").percentage)
+    }
+
     @Test fun `names in capitals become readable`() {
         assertEquals("Design and Analysis of Algorithms", readableName("DESIGN AND ANALYSIS OF ALGORITHMS"))
         assertEquals("Mathematics III", readableName(" MATHEMATICS  III "))

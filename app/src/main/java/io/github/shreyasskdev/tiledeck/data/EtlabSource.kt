@@ -21,6 +21,9 @@ private val etlabClient by lazy {
 fun etlabSource(college: College): EtlabSource =
     FallbackSource(EtlabRepository(college, etlabClient), StudentsApi(college, etlabClient))
 
+/** For looking at any semester. Only the classic API can do that, so this has no backup. */
+fun semesterSource(college: College): EtlabRepository = EtlabRepository(college, etlabClient)
+
 /**
  * Asks [primary] first and [backup] only when [primary] is unreachable or answers with something
  * unusable. A rejected login ends it: trying the same password twice would double the failed logins

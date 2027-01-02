@@ -36,8 +36,9 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 @Composable
-internal fun CourseworkTab(state: CourseworkState) {
-    LaunchedEffect(Unit) { state.load() }
+internal fun CourseworkTab(state: CourseworkState, semesters: SemesterState) {
+    val past = semesters.past
+    LaunchedEffect(past) { state.load(past) }
     val data = state.data
 
     LazyColumn(
@@ -45,6 +46,7 @@ internal fun CourseworkTab(state: CourseworkState) {
         contentPadding = tabPadding(),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        if (state.signedIn && semesters.shown != null) item { SemesterBar(semesters) }
         pageNotice(
             signedIn = state.signedIn,
             signedOutText = "Open the Settings tab and save your Etlab credentials to see your assignments and marks.",
@@ -54,7 +56,7 @@ internal fun CourseworkTab(state: CourseworkState) {
             onRetry = state::retry,
         )
         if (data != null) {
-            item { AssignmentsSection(data.assignments) }
+            if (past == null) item { AssignmentsSection(data.assignments) }
             item { SessionalSection(data) }
             item { Section("Internals") { MarkList(data.marks.internals, "No internal marks this semester") } }
             item { Section("Module tests") { MarkList(data.marks.moduleTests, "No module test marks this semester") } }

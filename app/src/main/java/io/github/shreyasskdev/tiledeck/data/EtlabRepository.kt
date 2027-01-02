@@ -28,7 +28,12 @@ class EtlabRepository(
     private val baseClient: OkHttpClient = OkHttpClient(),
 ) : EtlabSource {
 
-    data class FetchResult(val attendance: AttendanceResult, val timetable: TimetableResult? = null)
+    data class FetchResult(
+        val attendance: AttendanceResult,
+        val timetable: TimetableResult? = null,
+        /** Which semester this is, when the server says so. */
+        val semesterId: String? = null,
+    )
     private data class StudentProfile(val semesterId: String)
     private data class Login(val accessToken: String, val semesterId: String)
 
@@ -56,10 +61,25 @@ class EtlabRepository(
                     else runCatching { fetchDailyAttendance(accessToken, today, semesterId) }.getOrDefault(emptyMap())
                 }
                 val attendance = fetchAttendanceBySubject(accessToken, semesterId.orEmpty())
-                FetchResult(attendance, timetable.await()?.withMarks(today, marks.await()))
+                FetchResult(attendance, timetable.await()?.withMarks(today, marks.await()), semesterId)
             }
             if (semesterId != null) session = Session(college.id, username, password, accessToken, semesterId)
             result
+        }
+
+    suspend fun fetchSemesters(username: String, password: String): List<Semester> =
+        withSession(username, password) { s -> semestersFromJson(parseArray("semesterlist", get("semesterlist", s.accessToken))) }
+
+    /** Attendance of any semester, also a finished one. */
+    suspend fun fetchSemesterAttendance(username: String, password: String, semesterId: String): AttendanceResult =
+        withSession(username, password) { s -> fetchAttendanceBySubject(s.accessToken, semesterId) }
+
+    /** Marks of any semester. Etlab's assignments aren't split by semester, so they are left out. */
+    suspend fun fetchSemesterMarks(username: String, password: String, semesterId: String): Coursework =
+        withSession(username, password) { s ->
+            coroutineScope {
+                Coursework(emptyList(), fetchMarks(s.accessToken, semesterId), System.currentTimeMillis())
+            }
         }
 
     /** Every recorded period of one month, for the calendar. */
@@ -88,33 +108,31 @@ class EtlabRepository(
                         )
                     )
                 }
-                val internals = async {
-                    Coursework.marksFromEtlab(
-                        postForArray("resultinternal", s.accessToken, JSONObject().put("sem_id", s.semesterId))
-                    )
-                }
-                val moduleTests = async {
-                    Coursework.moduleTestsFromEtlab(
-                        postForObject("resultmoduletest", s.accessToken, JSONObject().put("sem_id", s.semesterId))
-                    )
-                }
-                val sessionals = fetchSessionals(s)
+                val marks = fetchMarks(s.accessToken, s.semesterId)
                 Coursework(
                     assignments = assignments.await(),
-                    marks = Marks(sessionals, internals.await(), moduleTests.await()),
+                    marks = marks,
                     updatedAt = System.currentTimeMillis(),
                 )
             }
         }
 
+    private suspend fun fetchMarks(accessToken: String, semesterId: String): Marks = coroutineScope {
+        val payload = { JSONObject().put("sem_id", semesterId) }
+        val internals = async { Coursework.marksFromEtlab(postForArray("resultinternal", accessToken, payload())) }
+        val moduleTests = async { Coursework.moduleTestsFromEtlab(postForObject("resultmoduletest", accessToken, payload())) }
+        val sessionals = fetchSessionals(accessToken, semesterId)
+        Marks(sessionals, internals.await(), moduleTests.await())
+    }
+
     /** One request after another: exams are held in order, so the first empty one ends the list. */
-    private fun fetchSessionals(s: Session): Map<Int, List<Mark>> {
+    private fun fetchSessionals(accessToken: String, semesterId: String): Map<Int, List<Mark>> {
         val sessionals = sortedMapOf<Int, List<Mark>>()
         for (exam in 1..MAX_SESSIONALS) {
             val marks = Coursework.marksFromEtlab(
                 postForArray(
-                    "resultsessional", s.accessToken,
-                    JSONObject().put("sem_id", s.semesterId).put("session", exam.toString()),
+                    "resultsessional", accessToken,
+                    JSONObject().put("sem_id", semesterId).put("session", exam.toString()),
                 )
             )
             if (marks.isEmpty()) break
@@ -154,7 +172,10 @@ class EtlabRepository(
     }
 
     private fun postForArray(endpoint: String, accessToken: String, payload: JSONObject): JSONArray {
-        val body = post(endpoint, accessToken, payload)
+        return parseArray(endpoint, post(endpoint, accessToken, payload))
+    }
+
+    private fun parseArray(endpoint: String, body: String): JSONArray {
         runCatching { JSONArray(body) }.getOrNull()?.let { return it }
         // An expired session answers with an object instead of a list.
         val json = runCatching { JSONObject(body) }.getOrNull()
@@ -162,13 +183,18 @@ class EtlabRepository(
         throw ParsingException("Etlab returned an unexpected response ($endpoint).")
     }
 
-    private fun post(endpoint: String, accessToken: String, payload: JSONObject): String {
+    private fun get(endpoint: String, accessToken: String): String = send(endpoint, accessToken) { get() }
+
+    private fun post(endpoint: String, accessToken: String, payload: JSONObject): String =
+        send(endpoint, accessToken) { post(payload.toString().toRequestBody(jsonMediaType)) }
+
+    private fun send(endpoint: String, accessToken: String, method: Request.Builder.() -> Request.Builder): String {
         val request = Request.Builder()
             .url("${college.baseUrl}/androidapp/app/$endpoint")
             .header("User-Agent", ETLAB_USER_AGENT)
             .header("Content-Type", "application/json")
             .header("Authorization", "Bearer $accessToken")
-            .post(payload.toString().toRequestBody(jsonMediaType))
+            .method()
             .build()
         baseClient.newCall(request).execute().use { response ->
             if (response.code == 401) throw SessionExpiredException()

@@ -62,6 +62,8 @@ class AttendancePrefs(context: Context) {
     private fun saveFetched(fetched: EtlabRepository.FetchResult) {
         saveLastResult(fetched.attendance)
         fetched.timetable?.let { saveLastTimetable(it) }
+        // The backup server doesn't name the semester. The last known one is then still the best guess.
+        fetched.semesterId?.takeIf { it.isNotBlank() }?.let { saveCache(CURRENT_SEMESTER, it) }
         prefs.edit().remove(KEY_REJECTED_LOGINS).commit()
         savedFetches.update { it + 1 }
     }
@@ -71,9 +73,19 @@ class AttendancePrefs(context: Context) {
     /** How often in a row Etlab turned down the saved login in the background. */
     fun getRejectedLogins(): Int = prefs.getInt(KEY_REJECTED_LOGINS, 0)
 
-    fun addRejectedLogin() {
+    /** Counts a turned-down login, unless another account signed in while it was running. */
+    fun addRejectedLogin(account: Account) = synchronized(accountLock) {
+        val current = getAccount() ?: return@synchronized
+        if (!account.isSameStudentAs(current) || account.password != current.password) return@synchronized
         prefs.edit().putInt(KEY_REJECTED_LOGINS, getRejectedLogins() + 1).commit()
+        savedFetches.update { it + 1 }
     }
+
+    /**
+     * True once background updates have given up. The password was probably changed, and more wrong
+     * tries could lock the student out of Etlab, so they have to sign in again first.
+     */
+    fun updatesStopped(): Boolean = getRejectedLogins() >= MAX_REJECTED_LOGINS
 
     fun getAccount(): Account? {
         val username = prefs.getString(KEY_USERNAME, null) ?: return null
@@ -109,6 +121,9 @@ class AttendancePrefs(context: Context) {
         prefs.getString(KEY_LAST_TIMETABLE, null)?.let {
             runCatching { TimetableResult.fromJson(it) }.getOrNull()
         }
+
+    /** When attendance was last fetched, or 0 if it never was. */
+    fun getLastUpdated(): Long = prefs.getLong(KEY_LAST_UPDATED, 0L)
 
     fun getLastUpdatedText(): String {
         val ts = prefs.getLong(KEY_LAST_UPDATED, 0L)
@@ -210,10 +225,15 @@ class AttendancePrefs(context: Context) {
 
     fun getCache(key: String): String? = prefs.getString(CACHE_PREFIX + key, null)
 
+    fun getCurrentSemesterId(): String? = getCache(CURRENT_SEMESTER)
+
     companion object {
+        private const val CURRENT_SEMESTER = "current_semester"
+        private const val MAX_REJECTED_LOGINS = 3
+
         private val savedFetches = MutableStateFlow(0)
 
-        /** Changes whenever new attendance is saved, so an open screen can show it. */
+        /** Changes whenever new attendance is saved or a login is turned down, so an open screen can show it. */
         val fetches: StateFlow<Int> get() = savedFetches
 
         private val accountLock = Any()
