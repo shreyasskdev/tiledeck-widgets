@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.shreyasskdev.tiledeck"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "3.0.4"
+        versionCode = 10
+        versionName = "3.0.5"
     }
 
     splits {
