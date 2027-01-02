@@ -63,6 +63,21 @@ class EtlabRepositoryTest {
     }
 
     @Test
+    fun `a past semester is asked for by its own ID`() = runBlocking {
+        val etlab = repository("""{"login":true,"access_token":"t","sem_id":42}""") { endpoint, _ ->
+            """[{"id":"42","name":"Semester 6"},{"id":"37","name":"Semester 5"}]""".takeIf { endpoint == "semesterlist" }
+        }
+        assertEquals(listOf("42", "37"), etlab.fetchSemesters("s", "p").map { it.id })
+        assertEquals(9, etlab.fetchSemesterAttendance("s", "p", "37").totalPresent)
+        etlab.fetchSemesterMarks("s", "p", "37")
+
+        assertEquals("the list is a GET request", "", bodyOf("semesterlist"))
+        listOf("attendancebysubject", "resultsessional", "resultinternal", "resultmoduletest")
+            .forEach { assertTrue(it, bodyOf(it).contains("\"sem_id\":\"37\"")) }
+        assertEquals("the login is reused", 1, requests.count { it.first == "login" })
+    }
+
+    @Test
     fun `attendance still loads when no semester is known`() = runBlocking {
         val etlab = repository("""{"login":true,"access_token":"t","sem_id":null}""")
         assertEquals(9, etlab.fetchAttendance("b", "p").attendance.totalPresent)

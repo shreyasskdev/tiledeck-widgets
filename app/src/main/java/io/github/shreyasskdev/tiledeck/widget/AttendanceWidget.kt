@@ -95,12 +95,13 @@ class AttendanceWidget : GlanceAppWidget() {
             val prefs = remember(updateTime) { AttendancePrefs(appContext) }
             val result = prefs.getLastResultForDisplay()
             val updatedText = prefs.getLastUpdatedText()
+            val stopped = prefs.updatesStopped()
             val hasCredentials = prefs.hasCredentials()
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result, updatedText, subjectNameOverrides, useCustomNames, prefs.getCutoffs())
+                WidgetContent(hasCredentials, result, updatedText, stopped, subjectNameOverrides, useCustomNames, prefs.getCutoffs())
             }
         }
     }
@@ -117,12 +118,13 @@ class AttendanceWidget : GlanceAppWidget() {
             val prefs = AttendancePrefs(appContext)
             val result = prefs.getLastResultForDisplay()
             val updatedText = prefs.getLastUpdatedText()
+            val stopped = prefs.updatesStopped()
             val hasCredentials = prefs.hasCredentials()
             val subjectNameOverrides = prefs.getSubjectNames()
             val useCustomNames = prefs.getUseCustomNames()
 
             GlanceTheme {
-                WidgetContent(hasCredentials, result, updatedText, subjectNameOverrides, useCustomNames, prefs.getCutoffs())
+                WidgetContent(hasCredentials, result, updatedText, stopped, subjectNameOverrides, useCustomNames, prefs.getCutoffs())
             }
         }
     }
@@ -132,6 +134,7 @@ class AttendanceWidget : GlanceAppWidget() {
         hasCredentials: Boolean,
         result: AttendanceResult?,
         updatedText: String,
+        stopped: Boolean,
         subjectNameOverrides: Map<String, String>,
         useCustomNames: Boolean,
         cutoffs: Cutoffs,
@@ -164,6 +167,7 @@ class AttendanceWidget : GlanceAppWidget() {
                         overallPercent = result.overallPercent,
                         noClassesYet = result.noClassesYet,
                         updatedText = updatedText,
+                        stopped = stopped,
                         modifier = GlanceModifier
                             .width(84.dp)
                             .fillMaxHeight()
@@ -247,9 +251,10 @@ class AttendanceWidget : GlanceAppWidget() {
         overallPercent: Double,
         noClassesYet: Boolean,
         updatedText: String,
+        stopped: Boolean,
         modifier: GlanceModifier
     ) {
-        val statusLabel = if (noClassesYet) "No classes" else if (overallPercent >= cutoffs.safe) "On Track" else "Low"
+        val statusLabel = if (stopped) "Sign in again" else if (noClassesYet) "No classes" else if (overallPercent >= cutoffs.safe) "On Track" else "Low"
         val labelColorProvider = GlanceTheme.colors.primaryContainer
 
         Box(
@@ -285,7 +290,7 @@ class AttendanceWidget : GlanceAppWidget() {
 
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
-                        overallPercent.percentText(),
+                        if (noClassesYet) "–" else overallPercent.percentText(),
                         style = TextStyle(
                             color = labelColorProvider,
                             fontSize = 24.sp,
@@ -293,7 +298,7 @@ class AttendanceWidget : GlanceAppWidget() {
                             fontFamily = FontFamily.Serif
                         )
                     )
-                    Text(
+                    if (!noClassesYet) Text(
                         "%",
                         style = TextStyle(
                             color = labelColorProvider,
@@ -418,7 +423,7 @@ class AttendanceWidget : GlanceAppWidget() {
                 }
                 Spacer(modifier = GlanceModifier.width(2.dp))
                 Text(
-                    subject.percent.percentText(),
+                    if (subject.noClassesYet) "–" else subject.percent.percentText(),
                     style = TextStyle(
                         color = onBackground,
                         fontSize = 14.sp,

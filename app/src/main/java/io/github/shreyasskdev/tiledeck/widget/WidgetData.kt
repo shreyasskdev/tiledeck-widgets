@@ -9,6 +9,7 @@ import io.github.shreyasskdev.tiledeck.data.Standing
 import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
 import io.github.shreyasskdev.tiledeck.data.TimetableResult
 import io.github.shreyasskdev.tiledeck.data.adviseAttendance
+import io.github.shreyasskdev.tiledeck.data.percentText
 import io.github.shreyasskdev.tiledeck.ui.toShorthand
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -16,9 +17,20 @@ import java.util.Locale
 
 internal enum class Tone { Good, Low, None }
 
-internal class SubjectRow(val name: String, val short: String, val percent: Double, val tone: Tone, val advice: String, val longAdvice: String)
+/** "92.9", or a dash before the first class. */
+private fun number(percent: Double, tone: Tone) = if (tone == Tone.None && percent <= 0.0) "–" else percent.percentText()
 
-internal class TotalRow(val percent: Double, val present: Int, val hours: Int, val tone: Tone, val longAdvice: String)
+private fun withSign(number: String) = if (number == "–") number else "$number%"
+
+internal class SubjectRow(val name: String, val short: String, val percent: Double, val tone: Tone, val advice: String, val longAdvice: String) {
+    val number = number(percent, tone)
+    val percentage = withSign(number)
+}
+
+internal class TotalRow(val percent: Double, val present: Int, val hours: Int, val tone: Tone, val longAdvice: String) {
+    val number = number(percent, tone)
+    val percentage = withSign(number)
+}
 
 internal class ClassRow(val name: String, val short: String, val start: String, val time: String, val state: PeriodState, val color: Int)
 
@@ -28,7 +40,14 @@ internal class DayView(val weekday: String, val date: String, val classes: List<
     val left = classes.filter { it.state == PeriodState.Current || it.state == PeriodState.Next || it.state == PeriodState.Upcoming }
 }
 
-internal class WidgetData(val total: TotalRow, val subjects: List<SubjectRow>, val lowest: SubjectRow?, val day: DayView)
+internal class WidgetData(
+    val total: TotalRow,
+    val subjects: List<SubjectRow>,
+    val lowest: SubjectRow?,
+    val day: DayView,
+    /** Etlab keeps turning down the saved login, so the numbers are getting old. */
+    val stopped: Boolean,
+)
 
 /** Null until the first sign-in. */
 internal fun loadWidgetData(context: Context): WidgetData? {
@@ -43,6 +62,7 @@ internal fun loadWidgetData(context: Context): WidgetData? {
         subjects = rows,
         lowest = rows.filter { it.tone != Tone.None }.minByOrNull { it.percent },
         day = dayView(prefs.getLastTimetable(), LocalDate.now(), account.college == LBSCEK, names, result.subjects),
+        stopped = prefs.updatesStopped(),
     )
 }
 

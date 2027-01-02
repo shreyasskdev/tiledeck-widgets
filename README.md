@@ -23,6 +23,8 @@
 
 93% in Computer Networks means you can skip 10. 66% in Microcontrollers means you should attend the next 14. TileDeck works this out for every subject, using cutoffs you choose. Duty leave counts as attended, and you can switch that off.
 
+Thinking of taking tomorrow off? The overview shows where your attendance would end up if you missed every class, and which subjects would drop below your cutoff.
+
 You can also give subjects your own short names, in the app and in the widgets.
 
 <br>
@@ -62,7 +64,7 @@ Add them from the setup guide, or later from **Settings → Add widgets**. The a
 
 ### Deadlines and marks, together
 
-See what's due and open the question. Sessional, internal and module test marks are right below, so you don't have to remember which menu they were in.
+See what's due and open the question. Sessional, internal and module test marks are right below, so you don't have to remember which menu they were in. Pick an earlier semester to see its attendance and marks.
 
 <br>
 
@@ -81,6 +83,8 @@ TileDeck started out of boredom. We were tired of signing in to a portal and dig
 Checking your attendance shouldn't take longer than walking to class. So we made the app we wanted to open: it does the sums, remembers your timetable, and mostly stays out of the way.
 
 ## Get TileDeck
+
+[tiledeck.github.io](https://tiledeck.github.io) shows these steps with pictures. It's also the easiest link to send to friends.
 
 1. On a phone with Android 8.0 or newer, download the APK from the [latest release](https://github.com/shreyasskdev/tiledeck-widgets/releases/latest). For most phones that is the `arm64-v8a` one.
 2. Open it. Android may ask you to allow installs from your browser first.
@@ -131,7 +135,7 @@ Your login stays in the device's keychain and goes only to your college's Etlab.
 ## Under the hood
 
 - **Sign-in and data:** the app talks to your college's Etlab API directly. If that is unreachable or sends something unusable, it tries the API of Etlab's newer student app.
-- **Refresh:** a background job fetches new data every hour. You can change that to 2, 4, 12 or 24 hours in Settings, or refresh in the app at any time. After three failed logins it stops until you sign in again, so an old password isn't sent over and over.
+- **Refresh:** a background job fetches new data every hour. You can change that to 2, 4, 12 or 24 hours in Settings. Opening the app also refreshes when the data is more than 15 minutes old. After three failed logins the background job stops and the widgets ask you to sign in again, so an old password isn't sent over and over.
 - **Built with** Kotlin, Jetpack Compose and Material 3, Glance for the widgets, WorkManager for the background job, and Retrofit with OkHttp for the network.
 
 <details>

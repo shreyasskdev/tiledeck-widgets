@@ -78,6 +78,8 @@ import io.github.shreyasskdev.tiledeck.data.findCollege
 import io.github.shreyasskdev.tiledeck.data.AttendanceResult
 import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.InvalidCredentialsException
+import io.github.shreyasskdev.tiledeck.data.isRejectedLogin
+import io.github.shreyasskdev.tiledeck.data.planSkip
 import io.github.shreyasskdev.tiledeck.data.UpdateChecker
 import io.github.shreyasskdev.tiledeck.data.UpdateStatus
 import io.github.shreyasskdev.tiledeck.ui.theme.AttendanceTheme
@@ -95,11 +97,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 private const val UI_PREFS = "attendance_ui_prefs"
 private const val KEY_USE_SHORTHAND = "use_shorthand"
 private const val KEY_SKIPPED_SETUP = "skipped_setup"
 private const val TAG = "AttendanceUI"
+
+/** Opening the app gets new attendance when the saved one is older than this. */
+private const val STALE_MS = 15 * 60_000L
+
+/** Opening it again and again, for example without internet, doesn't ask more often than this. */
+private const val OPEN_RETRY_MS = 60_000L
+
+/** When opening the app last fetched attendance. Outlives the screen, which is rebuilt when it is rotated. */
+private var openedFetchAt = 0L
 
 internal enum class SaveState { Idle, Saving, Saved }
 
@@ -251,6 +263,7 @@ fun AttendanceExpressiveApp(
     val selectedTab = AppTab.entries[pagerState.currentPage]
     val calendarState = remember { CalendarState(prefs, tabScope) }
     val courseworkState = remember { CourseworkState(prefs, tabScope) }
+    val semesterState = remember { SemesterState(prefs, tabScope) }
 
     var showAbout by remember { mutableStateOf(false) }
     var showWidgets by rememberSaveable { mutableStateOf(false) }
@@ -267,12 +280,20 @@ fun AttendanceExpressiveApp(
     var saveState by remember { mutableStateOf(SaveState.Idle) }
 
     var result by remember { mutableStateOf(prefs.getLastResult()) }
+    var timetable by remember { mutableStateOf(prefs.getLastTimetable()) }
+    /** Etlab turned down the saved login, so nothing new comes in until the student signs in again. */
+    var loginRejected by remember { mutableStateOf(prefs.getRejectedLogins() > 0) }
     // A background refresh, or one started before the screen was rotated, also lands here.
     val fetches by AttendancePrefs.fetches.collectAsState()
     LaunchedEffect(fetches) {
-        val (savedAccount, savedResult) = withContext(Dispatchers.IO) { prefs.getAccount() to prefs.getLastResult() }
+        val (savedAccount, savedResult, savedTimetable) =
+            withContext(Dispatchers.IO) { Triple(prefs.getAccount(), prefs.getLastResult(), prefs.getLastTimetable()) }
         account = savedAccount
         result = savedResult
+        timetable = savedTimetable
+        loginRejected = prefs.getRejectedLogins() > 0
+        if (prefs.updatesStopped()) enqueueWidgetRefresh(context)   // the widgets say so too
+        semesterState.loadList()
     }
     var nameOverrides by remember { mutableStateOf(prefs.getSubjectNames()) }
     var useCustomNames by remember { mutableStateOf(prefs.getUseCustomNames()) }
@@ -284,7 +305,11 @@ fun AttendanceExpressiveApp(
     var displayName by remember { mutableStateOf(prefs.getDisplayName()) }
     var cutoffs by remember { mutableStateOf(prefs.getCutoffs()) }
     var includeDutyLeave by remember { mutableStateOf(prefs.getIncludeDutyLeave()) }
-    val shownResult = remember(result, includeDutyLeave) { result?.view(includeDutyLeave) }
+    val semesterResult = if (semesterState.past == null) result else semesterState.result
+    val shownResult = remember(semesterResult, includeDutyLeave) { semesterResult?.view(includeDutyLeave) }
+
+    val today = LocalDate.now()
+    val skipPlan = remember(timetable, shownResult, today) { planSkip(timetable, shownResult, today) }
 
     var updateStatus by remember { mutableStateOf<UpdateStatus?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -340,7 +365,8 @@ fun AttendanceExpressiveApp(
     BackHandler(enabled = showAbout) { showAbout = false }
     BackHandler(enabled = showWidgets) { showWidgets = false }
 
-    val fetchFor: (Account?) -> Unit = { target ->
+    // [quiet] is for fetches nobody asked for: they only show their result.
+    val fetchFor: (Account?, Boolean) -> Unit = { target, quiet ->
         if (target == null) {
             status = "Sign in with your college, username and password first."
         } else {
@@ -348,7 +374,7 @@ fun AttendanceExpressiveApp(
             status = null
             signInError = null
             val signingIn = target !== account
-            val showError: (String) -> Unit = { if (signingIn) signInError = it else status = it }
+            val showError: (String) -> Unit = { if (signingIn) signInError = it else if (!quiet) status = it }
             val appContext = context.applicationContext
             AppScope.scope.launch {
                 try {
@@ -370,11 +396,13 @@ fun AttendanceExpressiveApp(
                             calendarState.reset()
                             courseworkState.reset()
                         }
-                        status = "Attendance fetched successfully! (${fetched.view(includeDutyLeave).overallPercent.percentText()}%)"
+                        if (!quiet) status = "Attendance fetched successfully! (${fetched.view(includeDutyLeave).overallPercent.percentText()}%)"
                     }
                 } catch (e: InvalidCredentialsException) {
+                    if (!signingIn) prefs.addRejectedLogin(target)
                     withContext(Dispatchers.Main) { showError("Wrong username or password.") }
                 } catch (e: Exception) {
+                    if (!signingIn && e.isRejectedLogin) prefs.addRejectedLogin(target)
                     withContext(Dispatchers.Main) { showError(friendlyError(e)) }
                 } finally {
                     withContext(Dispatchers.Main) { loading = false }
@@ -384,7 +412,20 @@ fun AttendanceExpressiveApp(
     }
 
     // Refreshing is for whoever is signed in. What is typed in the form counts once it is saved.
-    val onFetchAttendance: () -> Unit = { fetchFor(account) }
+    val onFetchAttendance: () -> Unit = { fetchFor(account, false) }
+
+    // Android may hold background updates back for hours, so opening the app catches up.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val now = System.currentTimeMillis()
+            val fresh = now - prefs.getLastUpdated() in 0 until STALE_MS
+            val justTried = now - openedFetchAt in 0 until OPEN_RETRY_MS
+            if (account == null || loading || fresh || justTried || prefs.getRejectedLogins() > 0) return@repeatOnLifecycle
+            openedFetchAt = now
+            fetchFor(account, true)
+        }
+    }
+
     val signInCard: @Composable () -> Unit = {
         val college = findCollege(collegeId)
         // Changing the college or username asks for that student's own password.
@@ -402,7 +443,7 @@ fun AttendanceExpressiveApp(
             passwordSaved = saved != null,
             loading = loading,
             error = signInError,
-            onSave = { college?.let { fetchFor(Account(it, username.trim(), password.ifEmpty { saved?.password.orEmpty() })) } },
+            onSave = { college?.let { fetchFor(Account(it, username.trim(), password.ifEmpty { saved?.password.orEmpty() }), false) } },
         )
     }
 
@@ -638,12 +679,14 @@ fun AttendanceExpressiveApp(
                             when (AppTab.entries[page]) {
                                 AppTab.Overview -> OverviewTab(
                                     result = shownResult,
-                                    updatedText = updatedText,
-                                    loading = loading,
+                                    semesters = semesterState,
+                                    updatedText = if (semesterState.past == null) updatedText
+                                    else semesterState.result?.let { "Updated ${ago(it.updatedAt)}" } ?: "Not loaded yet",
+                                    loading = if (semesterState.past == null) loading else semesterState.loading,
                                     nameOverrides = nameOverrides,
                                     useCustomNames = useCustomNames,
                                     cutoffs = cutoffs,
-                                    includeDutyLeave = includeDutyLeave.takeIf { result?.hasDutyLeave == true },
+                                    includeDutyLeave = includeDutyLeave.takeIf { semesterResult?.hasDutyLeave == true },
                                     onIncludeDutyLeaveChange = { include ->
                                         includeDutyLeave = include
                                         val appContext = context.applicationContext
@@ -652,11 +695,14 @@ fun AttendanceExpressiveApp(
                                             refreshAttendanceWidgets(appContext)
                                         }
                                     },
-                                    onRefresh = onFetchAttendance,
+                                    onRefresh = { if (semesterState.past == null) onFetchAttendance() else semesterState.retry() },
                                     signInCard = signInCard.takeIf { account == null },
+                                    loginRejected = loginRejected,
+                                    onSignInAgain = { tabScope.launch { pagerState.animateScrollToPage(AppTab.Settings.ordinal) } },
+                                    skipPlan = skipPlan.takeIf { semesterState.past == null },
                                 )
                                 AppTab.Calendar -> CalendarTab(calendarState)
-                                AppTab.Work -> CourseworkTab(courseworkState)
+                                AppTab.Work -> CourseworkTab(courseworkState, semesterState)
                                 AppTab.Customize -> CustomizationTab(
                                     result = result,
                                     useCustomNames = useCustomNames,
