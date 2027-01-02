@@ -23,7 +23,9 @@
 
 93% in Computer Networks means you can skip 10. 66% in Microcontrollers means you should attend the next 14. TileDeck works this out for every subject, using cutoffs you choose. Duty leave counts as attended, and you can switch that off.
 
-Thinking of taking tomorrow off? The overview shows where your attendance would end up if you missed every class, and which subjects would drop below your cutoff.
+Thinking of taking tomorrow off? The overview shows where your attendance would end up if you missed every class, and which subjects would drop below your cutoff. For a longer break, tap **Plan more days** and pick them in a calendar.
+
+If you turn on notifications in Settings, TileDeck tells you when you're marked absent and when a subject falls below your cutoff.
 
 You can also give subjects your own short names, in the app and in the widgets.
 
@@ -64,7 +66,7 @@ Add them from the setup guide, or later from **Settings → Add widgets**. The a
 
 ### Deadlines and marks, together
 
-See what's due and open the question. Sessional, internal and module test marks are right below, so you don't have to remember which menu they were in. Pick an earlier semester to see its attendance and marks.
+See what's due and open the question. Sessional, internal and module test marks are right below, so you don't have to remember which menu they were in. Pick an earlier semester to see its attendance and marks. You can also get a reminder at 6 pm the day before an assignment is due.
 
 <br>
 
@@ -102,7 +104,7 @@ Etlab doesn't say when classes start. TileDeck knows LBSCEK's timings; everywher
 
 Your login and last results are encrypted and kept on your phone. The login goes only to Etlab: your college's own server, or the one behind Etlab's newer student app if the first can't be reached or sends something unusable.
 
-The app has no ads and no analytics. Besides Etlab, it contacts GitHub to check for updates and to load the contributor list. It asks for three permissions: internet, network state, and installing its own updates.
+The app has no ads and no analytics. Besides Etlab, it contacts GitHub to check for updates and to load the contributor list. It asks for four permissions: internet, network state, installing its own updates, and notifications, which are off until you turn them on.
 
 ## iPhone and iPad
 
@@ -136,6 +138,7 @@ Your login stays in the device's keychain and goes only to your college's Etlab.
 
 - **Sign-in and data:** the app talks to your college's Etlab API directly. If that is unreachable or sends something unusable, it tries the API of Etlab's newer student app.
 - **Refresh:** a background job fetches new data every hour. You can change that to 2, 4, 12 or 24 hours in Settings. Between 11 pm and 6 am it pauses if it already has data from that evening. Opening the app also refreshes when the data is more than 15 minutes old. After three failed logins the background job stops and the widgets ask you to sign in again, so an old password isn't sent over and over.
+- **Notifications:** your phone makes them itself. After each background refresh it compares the new numbers with the last ones, so an absence can show up an hour or more after it is marked. Assignment reminders use the list already saved on the phone.
 - **Built with** Kotlin, Jetpack Compose and Material 3, Glance for the widgets, WorkManager for the background job, and Retrofit with OkHttp for the network.
 
 <details>
@@ -156,7 +159,7 @@ The iPhone app is a Swift package built with [xtool](https://github.com/xtool-or
 ```
 app/src/main/java/.../
   data/     Etlab APIs, college list, encrypted storage, update check
-  work/     Periodic background refresh (WorkManager)
+  work/     Background refresh and notifications (WorkManager)
   widget/   Glance widgets + widget receivers
   ui/       MainActivity, setup guide and the app's screens
 ios/        Scriptable script and the SwiftUI app for iPhone and iPad

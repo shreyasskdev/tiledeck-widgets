@@ -198,6 +198,20 @@ class AttendancePrefs(context: Context) {
     /** The last result the way the user wants to see it. Use this for anything on screen. */
     fun getLastResultForDisplay(): AttendanceResult? = getLastResult()?.view(getIncludeDutyLeave())
 
+    fun saveNoticePrefs(notices: NoticePrefs) {
+        prefs.edit()
+            .putBoolean(KEY_NOTIFY_ABSENCES, notices.absences)
+            .putBoolean(KEY_NOTIFY_LOW, notices.lowAttendance)
+            .putBoolean(KEY_NOTIFY_ASSIGNMENTS, notices.assignments)
+            .commit()   // synchronous
+    }
+
+    fun getNoticePrefs(): NoticePrefs = NoticePrefs(
+        absences = prefs.getBoolean(KEY_NOTIFY_ABSENCES, false),
+        lowAttendance = prefs.getBoolean(KEY_NOTIFY_LOW, false),
+        assignments = prefs.getBoolean(KEY_NOTIFY_ASSIGNMENTS, false),
+    )
+
     fun saveThemeMode(name: String) {
         prefs.edit().putString(KEY_THEME_MODE, name).commit()   // synchronous
     }
@@ -224,6 +238,9 @@ class AttendancePrefs(context: Context) {
     }
 
     fun getCache(key: String): String? = prefs.getString(CACHE_PREFIX + key, null)
+
+    fun getCoursework(): Coursework? =
+        getCache(Coursework.CACHE_KEY)?.let { runCatching { Coursework.fromJson(it) }.getOrNull() }
 
     fun getCurrentSemesterId(): String? = getCache(CURRENT_SEMESTER)
 
@@ -257,6 +274,9 @@ class AttendancePrefs(context: Context) {
         private const val KEY_WALLPAPER_COLORS = "wallpaper_colors"
         private const val KEY_DISPLAY_NAME = "display_name"
         private const val KEY_REJECTED_LOGINS = "rejected_logins"
+        private const val KEY_NOTIFY_ABSENCES = "notify_absences"
+        private const val KEY_NOTIFY_LOW = "notify_low_attendance"
+        private const val KEY_NOTIFY_ASSIGNMENTS = "notify_assignments"
         private const val CACHE_PREFIX = "cache_"
 
         // Volatile because it may be touched from Activity + Worker + Glance

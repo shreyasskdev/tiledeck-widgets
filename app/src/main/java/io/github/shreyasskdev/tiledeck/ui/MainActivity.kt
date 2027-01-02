@@ -92,6 +92,8 @@ import io.github.shreyasskdev.tiledeck.widget.enqueueWidgetRefresh
 import io.github.shreyasskdev.tiledeck.widget.refreshStyledWidgets
 import io.github.shreyasskdev.tiledeck.widget.scheduleNextTimetableTick
 import io.github.shreyasskdev.tiledeck.work.AttendanceWorker
+import io.github.shreyasskdev.tiledeck.work.clearNotifications
+import io.github.shreyasskdev.tiledeck.work.updateAssignmentReminders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -301,6 +303,7 @@ fun AttendanceExpressiveApp(
     var displayName by remember { mutableStateOf(prefs.getDisplayName()) }
     var cutoffs by remember { mutableStateOf(prefs.getCutoffs()) }
     var includeDutyLeave by remember { mutableStateOf(prefs.getIncludeDutyLeave()) }
+    var notices by remember { mutableStateOf(prefs.getNoticePrefs()) }
     val semesterResult = if (semesterState.past == null) result else semesterState.result
     val shownResult = remember(semesterResult, includeDutyLeave) { semesterResult?.view(includeDutyLeave) }
 
@@ -380,9 +383,11 @@ fun AttendanceExpressiveApp(
 
                     val switchedUser = !target.isSameStudentAs(prefs.getAccount())
                     prefs.saveSignIn(target, fetchResult)
+                    if (switchedUser) clearNotifications(appContext)
 
                     refreshAttendanceWidgets(appContext)
                     AttendanceWorker.schedulePeriodic(appContext)
+                    if (switchedUser) AppScope.scope.launch { updateAssignmentReminders(appContext) }
 
                     withContext(Dispatchers.Main) {
                         account = target
@@ -696,6 +701,7 @@ fun AttendanceExpressiveApp(
                                     loginRejected = loginRejected,
                                     onSignInAgain = { tabScope.launch { pagerState.animateScrollToPage(AppTab.Settings.ordinal) } },
                                     skipPlan = skipPlan.takeIf { semesterState.past == null },
+                                    timetable = timetable,
                                 )
                                 AppTab.Calendar -> CalendarTab(calendarState)
                                 AppTab.Work -> CourseworkTab(courseworkState, semesterState)
@@ -774,6 +780,13 @@ fun AttendanceExpressiveApp(
                                     onThemeModeChange = onThemeModeChange,
                                     wallpaperColors = wallpaperColors,
                                     onWallpaperColorsChange = onWallpaperColorsChange,
+                                    notices = notices,
+                                    onNoticesChange = { new ->
+                                        notices = new
+                                        prefs.saveNoticePrefs(new)
+                                        val appContext = context.applicationContext
+                                        AppScope.scope.launch { updateAssignmentReminders(appContext) }
+                                    },
                                     refreshInterval = refreshInterval,
                                     onIntervalSelected = { minutes ->
                                         refreshInterval = minutes

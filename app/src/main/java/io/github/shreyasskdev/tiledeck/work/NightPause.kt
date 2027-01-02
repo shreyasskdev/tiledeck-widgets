@@ -12,5 +12,6 @@ private const val FRESH_ENOUGH_MS = 8 * 60 * 60_000L
  * Attendance doesn't change while everyone sleeps, so the background update leaves the college's
  * server and the battery alone. [age] is how old the saved attendance is, in milliseconds.
  */
-internal fun canSkipAtNight(now: LocalTime, age: Long): Boolean =
-    (now >= NIGHT_START || now < NIGHT_END) && age in 0 until FRESH_ENOUGH_MS
+internal fun canSkipAtNight(now: LocalTime, age: Long): Boolean = isNight(now) && age in 0 until FRESH_ENOUGH_MS
+
+internal fun isNight(now: LocalTime): Boolean = now >= NIGHT_START || now < NIGHT_END
