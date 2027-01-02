@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ import io.github.shreyasskdev.tiledeck.data.Cutoffs
 import io.github.shreyasskdev.tiledeck.data.SkipPlan
 import io.github.shreyasskdev.tiledeck.data.Standing
 import io.github.shreyasskdev.tiledeck.data.SubjectAttendance
+import io.github.shreyasskdev.tiledeck.data.TimetableResult
 import io.github.shreyasskdev.tiledeck.data.adviseAttendance
 import io.github.shreyasskdev.tiledeck.ui.theme.FlexText
 import androidx.compose.foundation.background
@@ -85,8 +87,13 @@ internal fun OverviewTab(
     onSignInAgain: () -> Unit,
     /** What missing the next day of classes would do, or null when that can't be told. */
     skipPlan: SkipPlan?,
+    timetable: TimetableResult?,
 ) {
     val subjects = result?.subjects.orEmpty()
+    var planning by rememberSaveable { mutableStateOf(false) }
+    if (planning && skipPlan != null && timetable != null && result != null) {
+        LeaveSheet(timetable, result, cutoffs, onDismiss = { planning = false }) { subject -> subjectLabel(subject, nameOverrides, useCustomNames) }
+    }
     val hasSubjects = result != null && subjects.isNotEmpty()
 
     LazyColumn(
@@ -139,7 +146,7 @@ internal fun OverviewTab(
             }
 
             if (skipPlan != null) {
-                item { SkipCard(skipPlan, cutoffs) { subject -> subjectLabel(subject, nameOverrides, useCustomNames) } }
+                item { SkipCard(skipPlan, cutoffs, onPlanLeave = { planning = true }) { subject -> subjectLabel(subject, nameOverrides, useCustomNames) } }
             }
 
             item {
@@ -187,13 +194,10 @@ private fun LoginRejectedCard(onSignInAgain: () -> Unit) {
 // ───────────────────────────── Skipping a day ─────────────────────────────
 
 @Composable
-private fun SkipCard(plan: SkipPlan, cutoffs: Cutoffs, label: (SubjectAttendance) -> String) {
+private fun SkipCard(plan: SkipPlan, cutoffs: Cutoffs, onPlanLeave: () -> Unit, label: (SubjectAttendance) -> String) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
     val tomorrow = plan.date == LocalDate.now().plusDays(1)
     val day = if (tomorrow) "tomorrow" else plan.date.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH))
-    val drops = plan.subjects.filter { it.dropsBelow(cutoffs.safe) }
-    val alreadyLow = plan.subjects.filter { it.subject.percent < cutoffs.safe }
 
     AppCard(
         modifier = Modifier
@@ -202,48 +206,67 @@ private fun SkipCard(plan: SkipPlan, cutoffs: Cutoffs, label: (SubjectAttendance
     ) {
         Text("What if I skip $day?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        FlexText(
-            text = "${plan.overallBefore.percentText()}% → ${plan.overallAfter.percentText()}%",
-            weight = 700,
-            style = MaterialTheme.typography.headlineMedium,
-            color = if (plan.overallAfter < cutoffs.safe) scheme.error else scheme.onSurface,
-            modifier = Modifier.semantics {
-                contentDescription = "Overall from ${plan.overallBefore.percentText()} to ${plan.overallAfter.percentText()} percent"
-            },
-        )
-        Spacer(Modifier.height(4.dp))
-        val missed = "You'd miss ${classes(plan.classes)}."
-        Text(
-            when {
-                drops.size == 1 -> "$missed ${label(drops[0].subject)} would drop below ${cutoffs.safe}%."
-                drops.isNotEmpty() -> "$missed ${drops.size} subjects would drop below ${cutoffs.safe}%."
-                alreadyLow.size == 1 -> "$missed ${label(alreadyLow[0].subject)} is already below ${cutoffs.safe}%."
-                alreadyLow.isNotEmpty() -> "$missed ${alreadyLow.size} subjects are already below ${cutoffs.safe}%."
-                plan.subjects.isEmpty() -> missed
-                else -> "$missed These subjects would all stay at ${cutoffs.safe}% or above."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (drops.isNotEmpty()) scheme.error else scheme.onSurfaceVariant,
-        )
+        SkipResult(plan, cutoffs, label)
         AnimatedVisibility(open) {
             Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                plan.subjects.forEach { skipped ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            label(skipped.subject) + if (skipped.classes > 1) " (${skipped.classes} classes)" else "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        FlexText(
-                            text = "${skipped.subject.percent.percentText()}% → ${skipped.after.percentText()}%",
-                            weight = 600,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (skipped.after < cutoffs.safe) scheme.error else scheme.onSurface,
-                        )
-                    }
-                }
+                SkippedSubjects(plan, cutoffs, label)
                 Hint("From your timetable, which doesn't know about holidays.")
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        FilledTonalButton(onClick = onPlanLeave, shape = ControlShape, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Plan more days", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** The overall percentage before and after, and what that means for the subjects. */
+@Composable
+internal fun SkipResult(plan: SkipPlan, cutoffs: Cutoffs, label: (SubjectAttendance) -> String) {
+    val scheme = MaterialTheme.colorScheme
+    val drops = plan.subjects.filter { it.dropsBelow(cutoffs.safe) }
+    val alreadyLow = plan.subjects.filter { it.subject.percent < cutoffs.safe }
+    FlexText(
+        text = "${plan.overallBefore.percentText()}% → ${plan.overallAfter.percentText()}%",
+        weight = 700,
+        style = MaterialTheme.typography.headlineMedium,
+        color = if (plan.overallAfter < cutoffs.safe) scheme.error else scheme.onSurface,
+        modifier = Modifier.semantics {
+            contentDescription = "Overall from ${plan.overallBefore.percentText()} to ${plan.overallAfter.percentText()} percent"
+        },
+    )
+    Spacer(Modifier.height(4.dp))
+    val missed = "You'd miss ${classes(plan.classes)}" + if (plan.dates.size > 1) " on ${plan.dates.size} days." else "."
+    Text(
+        when {
+            drops.size == 1 -> "$missed ${label(drops[0].subject)} would drop below ${cutoffs.safe}%."
+            drops.isNotEmpty() -> "$missed ${drops.size} subjects would drop below ${cutoffs.safe}%."
+            alreadyLow.size == 1 -> "$missed ${label(alreadyLow[0].subject)} is already below ${cutoffs.safe}%."
+            alreadyLow.isNotEmpty() -> "$missed ${alreadyLow.size} subjects are already below ${cutoffs.safe}%."
+            plan.subjects.isEmpty() -> missed
+            else -> "$missed These subjects would all stay at ${cutoffs.safe}% or above."
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (drops.isNotEmpty()) scheme.error else scheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+internal fun SkippedSubjects(plan: SkipPlan, cutoffs: Cutoffs, label: (SubjectAttendance) -> String) {
+    val scheme = MaterialTheme.colorScheme
+    plan.subjects.forEach { skipped ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label(skipped.subject) + if (skipped.classes > 1) " (${skipped.classes} classes)" else "",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            FlexText(
+                text = "${skipped.subject.percent.percentText()}% → ${skipped.after.percentText()}%",
+                weight = 600,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (skipped.after < cutoffs.safe) scheme.error else scheme.onSurface,
+            )
         }
     }
 }

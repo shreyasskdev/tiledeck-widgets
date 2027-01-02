@@ -10,10 +10,14 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.shreyasskdev.tiledeck.data.AttendancePrefs
+import io.github.shreyasskdev.tiledeck.data.AttendanceResult
+import io.github.shreyasskdev.tiledeck.data.Notice
 import io.github.shreyasskdev.tiledeck.data.TooManyLoginsException
+import io.github.shreyasskdev.tiledeck.data.attendanceNotices
 import io.github.shreyasskdev.tiledeck.data.etlabSource
 import io.github.shreyasskdev.tiledeck.data.isRejectedLogin
 import io.github.shreyasskdev.tiledeck.ui.refreshAttendanceWidgets
+import io.github.shreyasskdev.tiledeck.widget.readableName
 import kotlinx.coroutines.CancellationException
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
@@ -33,7 +37,12 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
         return try {
             val repo = etlabSource(account.college)
             val fetchResult = repo.fetchAttendance(account.username, account.password)
-            if (prefs.saveRefresh(account, fetchResult)) refreshAttendanceWidgets(applicationContext)
+            val before = prefs.getLastResult()
+            if (prefs.saveRefresh(account, fetchResult)) {
+                refreshAttendanceWidgets(applicationContext)
+                notify(applicationContext, newNotices(prefs, before, fetchResult.attendance))
+                updateAssignmentReminders(applicationContext)
+            }
             Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -48,6 +57,13 @@ class AttendanceWorker(appContext: Context, params: WorkerParameters) :
                 runAttemptCount < 2 -> Result.retry()
                 else -> Result.failure()
             }
+        }
+    }
+
+    private fun newNotices(prefs: AttendancePrefs, before: AttendanceResult?, now: AttendanceResult): List<Notice> {
+        val names = if (prefs.getUseCustomNames()) prefs.getSubjectNames() else emptyMap()
+        return attendanceNotices(before, now, prefs.getIncludeDutyLeave(), prefs.getCutoffs(), prefs.getNoticePrefs()) { subject ->
+            names[subject.code]?.takeIf { it.isNotBlank() } ?: readableName(subject.name.ifBlank { subject.code })
         }
     }
 

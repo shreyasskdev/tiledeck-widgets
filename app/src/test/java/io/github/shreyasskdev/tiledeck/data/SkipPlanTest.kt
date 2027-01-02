@@ -60,4 +60,24 @@ class SkipPlanTest {
         assertNull(planSkip(TimetableResult(emptyList(), 0L), attendance, monday))
         assertNull(planSkip(timetable, AttendanceResult(listOf(unstarted), 0, 0, 0.0, 0L), monday))
     }
+
+    @Test fun `several days add up, whatever order they were picked in`() {
+        val plan = planLeave(timetable, attendance, listOf(monday.plusDays(7), monday.plusDays(1), monday, monday))!!
+        assertEquals(listOf(monday, monday.plusDays(1), monday.plusDays(7)), plan.dates)
+        assertEquals(8, plan.classes)
+        assertEquals(listOf("PCCST501" to 2, "PCCSL507" to 4), plan.subjects.map { it.subject.code to it.classes })
+        assertEquals(4800.0 / 66, plan.overallAfter, 0.001)
+        assertEquals(1800.0 / 22, plan.subjects[1].after, 0.001)
+    }
+
+    @Test fun `days without classes don't count as leave`() {
+        val sunday = monday.minusDays(1)
+        assertNull(planLeave(timetable, attendance, listOf(sunday, monday.plusDays(2))))
+        assertNull(planLeave(timetable, attendance, emptyList()))
+        assertEquals(listOf(monday), planLeave(timetable, attendance, listOf(sunday, monday))!!.dates)
+    }
+
+    @Test fun `one day of leave is the same as skipping it`() {
+        assertEquals(planSkip(timetable, attendance, monday.minusDays(1)), planLeave(timetable, attendance, listOf(monday)))
+    }
 }

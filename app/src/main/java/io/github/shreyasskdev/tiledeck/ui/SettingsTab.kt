@@ -2,6 +2,20 @@
 
 package io.github.shreyasskdev.tiledeck.ui
 
+import android.Manifest
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.shreyasskdev.tiledeck.data.NoticePrefs
+import io.github.shreyasskdev.tiledeck.work.canNotify
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.outlined.Share
 import android.content.Intent
@@ -115,6 +129,8 @@ internal fun SettingsTab(
     onThemeModeChange: (ThemeMode) -> Unit,
     wallpaperColors: Boolean,
     onWallpaperColorsChange: (Boolean) -> Unit,
+    notices: NoticePrefs,
+    onNoticesChange: (NoticePrefs) -> Unit,
     refreshInterval: Long,
     onIntervalSelected: (Long) -> Unit,
     onOpenAbout: () -> Unit,
@@ -164,6 +180,10 @@ internal fun SettingsTab(
                     }
                 }
             }
+        }
+
+        item {
+            Section("Notifications") { NotificationRows(notices, onNoticesChange) }
         }
 
         item {
@@ -510,6 +530,74 @@ private fun ThemeCard(mode: ThemeMode, onChange: (ThemeMode) -> Unit, shape: Sha
     AppCard(shape = shape) {
         CardHeading("App theme", "Widgets always follow your phone's theme.")
         ChoicePills(ThemeMode.entries.map { it to it.label }, mode, onChange)
+    }
+}
+
+// ───────────────────────────── Notifications ─────────────────────────────
+
+@Composable
+private fun NotificationRows(notices: NoticePrefs, onChange: (NoticePrefs) -> Unit) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(canNotify(context)) }
+    LifecycleResumeEffect(Unit) {
+        allowed = canNotify(context)   // it may have been changed in Android's settings
+        onPauseOrDispose {}
+    }
+    var wanted by remember { mutableStateOf<NoticePrefs?>(null) }
+    var refused by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = canNotify(context)
+        refused = !allowed
+        if (allowed) wanted?.let(onChange)
+        wanted = null
+    }
+    val change: (NoticePrefs) -> Unit = { new ->
+        val turnsOn = new.any && !allowed
+        when {
+            !turnsOn -> onChange(new)
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                wanted = new
+                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> refused = true
+        }
+    }
+    // A switch that is on but can't do anything would be a lie.
+    val shown = if (allowed) notices else NoticePrefs()
+    val blocked = !allowed && (refused || notices.any)
+
+    TileColumn(count = if (blocked) 4 else 3) { index, position ->
+        when (index) {
+            0 -> NotificationRow(position, "New absences", "When you're marked absent", Icons.Outlined.EventBusy, shown.absences) { change(notices.copy(absences = it)) }
+            1 -> NotificationRow(position, "Low attendance", "When a subject drops below your cutoff", Icons.AutoMirrored.Outlined.TrendingDown, shown.lowAttendance) { change(notices.copy(lowAttendance = it)) }
+            2 -> NotificationRow(position, "Assignments due", "At 6 pm the day before", Icons.AutoMirrored.Outlined.Assignment, shown.assignments) { change(notices.copy(assignments = it)) }
+            else -> GroupedRow(
+                position = position,
+                title = "Notifications are blocked",
+                subtitle = "Tap to allow them in Android's settings",
+                leading = { Icon(Icons.Outlined.NotificationsOff, null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { openNotificationSettings(context) },
+            )
+        }
+    }
+    Hint("Absences and low attendance are noticed at the next background refresh, so they can come an hour or more later.")
+}
+
+@Composable
+private fun NotificationRow(position: GroupPosition, title: String, subtitle: String, icon: ImageVector, on: Boolean, onChange: (Boolean) -> Unit) {
+    GroupedRow(
+        position = position,
+        title = title,
+        subtitle = subtitle,
+        leading = { Icon(icon, null) },
+        onClick = { onChange(!on) },
+        trailing = { Switch(checked = on, onCheckedChange = onChange) },
+    )
+}
+
+private fun openNotificationSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
 }
 

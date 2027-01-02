@@ -129,18 +129,7 @@ private fun MonthGrid(month: YearMonth, data: MonthAttendance?, today: LocalDate
     val first = month.atDay(1).minusDays(leading.toLong())
     val weeks = (leading + month.lengthOfMonth() + 6) / 7
 
-    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).clearAndSetSemantics {}) {
-        listOf("S", "M", "T", "W", "T", "F", "S").forEach {
-            FlexText(
-                text = it,
-                weight = 700,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-        }
-    }
+    WeekdayLetters()
     repeat(weeks) { week ->
         Row(Modifier.fillMaxWidth()) {
             repeat(7) { weekday ->
@@ -151,6 +140,23 @@ private fun MonthGrid(month: YearMonth, data: MonthAttendance?, today: LocalDate
                     }
                 }
             }
+        }
+    }
+}
+
+/** The letters above a month, Sunday first. */
+@Composable
+internal fun WeekdayLetters() {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp).clearAndSetSemantics {}) {
+        listOf("S", "M", "T", "W", "T", "F", "S").forEach {
+            FlexText(
+                text = it,
+                weight = 700,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
