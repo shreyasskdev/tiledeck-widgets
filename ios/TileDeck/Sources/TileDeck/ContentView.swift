@@ -30,7 +30,8 @@ struct ContentView: View {
                     }
             }
             .task {
-                await store.refreshOnOpen()
+                // iOS can also start the app in the background, which has its own refresh.
+                if scenePhase != .background { await store.refreshOnOpen() }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {

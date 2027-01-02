@@ -23,38 +23,40 @@ struct CourseworkView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
 
-                if let error = store.courseworkError {
-                    ErrorBanner(message: error) { store.courseworkError = nil }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                }
-
-                if let coursework = store.coursework {
-                    switch mode {
-                    case .assignments:
-                        assignmentsList(coursework.assignments)
-                    case .marks:
-                        marksList(coursework.marks)
+                Group {
+                    if store.loginRejected {
+                        LoginRejectedCard()
+                    } else if let error {
+                        ErrorBanner(message: error) {
+                            store.courseworkError = nil
+                            store.pastError = nil
+                        }
                     }
-                } else if store.isLoadingCoursework {
+                    if mode == .marks { SemesterPicker() }
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+
+                if mode == .assignments, let coursework = store.coursework {
+                    assignmentsList(coursework.assignments)
+                } else if mode == .marks, let marks = store.displayedMarks {
+                    marksList(marks)
+                } else if isLoading {
                     Spacer()
-                    ProgressView("Loading coursework...")
+                    ProgressView(mode == .marks ? "Loading marks..." : "Loading assignments...")
                     Spacer()
                 } else {
-                    ContentUnavailableView(
-                        "No Coursework Loaded",
-                        systemImage: "doc.text",
-                        description: Text("Pull to refresh or tap retry.")
-                    )
-                    Spacer()
+                    EmptyPage(title: "Nothing Loaded Yet", icon: "doc.text", retry: store.loginRejected ? nil : {
+                        Task { await load(force: true) }
+                    })
                 }
             }
             .navigationTitle("Work")
             .refreshable {
-                await store.loadCoursework(force: true)
+                await load(force: true)
             }
-            .task {
-                await store.loadCoursework()
+            .task(id: "\(mode.rawValue) \(store.pastSemester?.id ?? "")") {
+                await load(force: false)
             }
             .sheet(item: $selectedAssignment) { assignment in
                 AssignmentDetailSheet(assignment: assignment)
@@ -62,10 +64,23 @@ struct CourseworkView: View {
         }
     }
 
+    /// Marks can be those of an earlier semester. Etlab lists assignments for the current one only.
+    private var showsPast: Bool { mode == .marks && store.pastSemester != nil }
+    private var isLoading: Bool { showsPast ? store.isLoadingPast : store.isLoadingCoursework }
+    private var error: String? { showsPast ? store.pastError : store.courseworkError }
+
+    private func load(force: Bool) async {
+        if showsPast {
+            await store.loadPastMarks(force: force)
+        } else {
+            await store.loadCoursework(force: force)
+        }
+    }
+
     private func assignmentsList(_ assignments: [Assignment]) -> some View {
         Group {
             if assignments.isEmpty {
-                ContentUnavailableView("No Assignments", systemImage: "checkmark.circle")
+                EmptyPage(title: "No Assignments", icon: "checkmark.circle")
             } else {
                 List(assignments) { item in
                     Button {
@@ -123,7 +138,7 @@ struct CourseworkView: View {
 
         return Group {
             if isEmpty {
-                ContentUnavailableView("No Marks Yet", systemImage: "chart.bar")
+                EmptyPage(title: "No Marks Yet", icon: "chart.bar")
             } else {
                 List {
                     ForEach(sessionalKeys, id: \.self) { exam in

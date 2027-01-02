@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SignInView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
 
     @State private var selectedCollege: College?
     @State private var showCollegePicker = false
@@ -85,6 +86,8 @@ struct SignInView: View {
                                     username: username,
                                     password: password
                                 )
+                                // Only matters for the sheet that replaces a login Etlab turned down.
+                                if store.errorMessage == nil { dismiss() }
                             }
                         } label: {
                             HStack {
@@ -117,6 +120,11 @@ struct SignInView: View {
                 .padding(.bottom, 32)
             }
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                guard let account = store.account, selectedCollege == nil else { return }
+                selectedCollege = account.college
+                username = account.username
+            }
             .sheet(isPresented: $showCollegePicker) {
                 CollegePickerView(selected: $selectedCollege)
             }

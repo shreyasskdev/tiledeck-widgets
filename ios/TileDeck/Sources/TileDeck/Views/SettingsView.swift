@@ -21,9 +21,22 @@ struct SettingsView: View {
                 }
 
                 Section("Attendance Cutoffs") {
-                    Stepper("Safe cutoff: \(store.cutoffs.safe)%", value: $store.cutoffs.safe, in: 50...95)
-                    Stepper("Excellent cutoff: \(store.cutoffs.excellent)%", value: $store.cutoffs.excellent, in: max(store.cutoffs.safe, 60)...100)
+                    Stepper("Safe cutoff: \(store.cutoffs.safe)%", value: $store.cutoffs.safe, in: Cutoffs.safeRange)
+                    Stepper("Excellent cutoff: \(store.cutoffs.excellent)%", value: $store.cutoffs.excellent, in: store.cutoffs.safe...Cutoffs.highest)
                     Toggle("Count duty leave as attended", isOn: $store.includeDutyLeave)
+                }
+
+                Section {
+                    Toggle("New absences", isOn: notification(\.absences))
+                    Toggle("Attendance below \(store.cutoffs.safe)%", isOn: notification(\.lowAttendance))
+                    Toggle("Assignments due tomorrow", isOn: notification(\.assignments))
+                    if store.notificationsBlocked, let url = URL(string: UIApplication.openSettingsURLString) {
+                        Link("Allow notifications in iPhone Settings", destination: url)
+                    }
+                } header: {
+                    Text("Notifications")
+                } footer: {
+                    Text("TileDeck checks when iOS lets it, usually a few times a day, so a notification can come late. Closing the app from the app switcher stops the checks until you open it again.")
                 }
 
                 Section("About") {
@@ -47,6 +60,16 @@ struct SettingsView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
+        }
+    }
+
+    private func notification(_ key: WritableKeyPath<NotificationPrefs, Bool>) -> Binding<Bool> {
+        Binding {
+            store.notificationPrefs[keyPath: key]
+        } set: { on in
+            var prefs = store.notificationPrefs
+            prefs[keyPath: key] = on
+            Task { await store.setNotifications(prefs) }
         }
     }
 }

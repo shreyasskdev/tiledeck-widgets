@@ -102,10 +102,12 @@ The app has no ads and no analytics. Besides Etlab, it contacts GitHub to check 
 
 ## iPhone and iPad
 
-There is no iPhone app, but [`ios/TileDeck.js`](ios/TileDeck.js) shows the same attendance and timetable in widgets. It runs in [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), a free App Store app for small scripts. We haven't tried it on a real iPhone yet, so tell us how it goes.
+The quickest way is [`ios/TileDeck.js`](ios/TileDeck.js), which shows your attendance and timetable in widgets. It runs in [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), a free App Store app for small scripts, and has been tried on two iPhones.
+
+There is also an app in [`ios/TileDeck`](ios/TileDeck), for iOS 17 or newer. It has the overview, calendar, assignments and marks, earlier semesters, optional notifications, and its own widgets for the home and lock screen. It isn't on the App Store and there is no download yet, so you have to build it yourself.
 
 <details>
-<summary>Set it up</summary>
+<summary>Set up the script</summary>
 
 1. Install Scriptable.
 2. Open [`ios/TileDeck.js`](ios/TileDeck.js) on your iPhone and copy the whole file.
@@ -145,13 +147,15 @@ Every pull request runs the unit tests and a release build. To run the same chec
 ./gradlew :app:testDebugUnitTest :app:assembleRelease
 ```
 
+The iPhone app is a Swift package built with [xtool](https://github.com/xtool-org/xtool), which runs on macOS and Linux. Run `xtool dev` in `ios/TileDeck` with your iPhone connected. To run its tests, open that folder in Xcode and press **⌘U** with an iPhone simulator selected.
+
 ```
 app/src/main/java/.../
   data/     Etlab APIs, college list, encrypted storage, update check
   work/     Periodic background refresh (WorkManager)
   widget/   Glance widgets + widget receivers
   ui/       MainActivity, setup guide and the app's screens
-ios/        Scriptable script for iPhone and iPad
+ios/        Scriptable script and the SwiftUI app for iPhone and iPad
 licenses/   Font licenses (Google Sans Flex and Inter)
 ```
 

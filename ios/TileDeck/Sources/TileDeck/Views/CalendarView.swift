@@ -1,17 +1,20 @@
 import SwiftUI
+import TileDeckShared
 
 struct CalendarView: View {
     @Environment(AppStore.self) private var store
 
+    @Environment(\.scenePhase) private var scenePhase
+
     @State private var displayedDate: Date = Date()
     @State private var selectedDay: DayRecord?
 
-    private let calendar = Calendar.current
+    private let calendar = Calendar.gregorian
     private let weekdays = ["M", "T", "W", "T", "F", "S", "S"]
 
     private var year: Int { calendar.component(.year, from: displayedDate) }
     private var month: Int { calendar.component(.month, from: displayedDate) }
-    private var cacheKey: String { "\(year)-\(month)" }
+    private var cacheKey: String { AppStore.monthKey(year, month) }
     private var monthData: MonthAttendance? { store.monthCache[cacheKey] }
 
     var body: some View {
@@ -20,8 +23,10 @@ struct CalendarView: View {
                 VStack(spacing: 16) {
                     monthHeader
 
-                    if let error = store.calendarError {
-                        ErrorBanner(message: error) { store.calendarError = nil }
+                    if store.loginRejected {
+                        LoginRejectedCard()
+                    } else if let error = store.monthErrors[cacheKey] {
+                        ErrorBanner(message: error) { store.monthErrors[cacheKey] = nil }
                     }
 
                     if let data = monthData {
@@ -34,7 +39,7 @@ struct CalendarView: View {
 
                     calendarGrid
 
-                    if store.isLoadingMonth {
+                    if store.isLoadingMonth(year: year, month: month) {
                         ProgressView("Loading month...")
                             .padding(.top, 8)
                     }
@@ -48,8 +53,9 @@ struct CalendarView: View {
             .refreshable {
                 await store.loadMonth(year: year, month: month, force: true)
             }
-            .task(id: cacheKey) {
-                await store.loadMonth(year: year, month: month)
+            // Also when the app comes back, in case the month has gone stale by then.
+            .task(id: "\(cacheKey) \(scenePhase == .active)") {
+                if scenePhase == .active { await store.loadMonth(year: year, month: month) }
             }
             .sheet(item: $selectedDay) { record in
                 DayDetailSheet(record: record)

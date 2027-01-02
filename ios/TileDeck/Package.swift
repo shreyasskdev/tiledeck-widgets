@@ -9,16 +9,30 @@ let package = Package(
         .macOS(.v14),
     ],
     products: [
-        // An xtool project should contain exactly one library product,
-        // representing the main app.
+        // xtool.yml says which of these is the app and which is the widget extension.
         .library(
             name: "TileDeck",
             targets: ["TileDeck"]
         ),
+        .library(
+            name: "TileDeckWidgets",
+            targets: ["TileDeckWidgets"]
+        ),
     ],
     targets: [
+        // What the app hands over to its widgets.
+        .target(name: "TileDeckShared"),
         .target(
-            name: "TileDeck"
+            name: "TileDeck",
+            dependencies: ["TileDeckShared"]
+        ),
+        .target(
+            name: "TileDeckWidgets",
+            dependencies: ["TileDeckShared"]
+        ),
+        .testTarget(
+            name: "TileDeckTests",
+            dependencies: ["TileDeck", "TileDeckShared"]
         ),
     ]
 )

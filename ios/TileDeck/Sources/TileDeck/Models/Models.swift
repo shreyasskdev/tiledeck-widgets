@@ -1,4 +1,5 @@
 import Foundation
+import TileDeckShared
 
 struct Account: Codable, Equatable, Sendable {
     let college: College
@@ -11,8 +12,18 @@ struct Account: Codable, Equatable, Sendable {
 // MARK: - Attendance & Advice
 
 struct Cutoffs: Codable, Equatable, Sendable {
+    static let safeRange = 50...95
+    /// 100% can't be reached again after one missed class, so there would be no advice to give.
+    static let highest = 99
+
     var safe: Int = 75
     var excellent: Int = 85
+
+    /// Within the allowed ranges, and with excellent never below safe.
+    var valid: Cutoffs {
+        let safe = min(max(safe, Self.safeRange.lowerBound), Self.safeRange.upperBound)
+        return Cutoffs(safe: safe, excellent: min(max(excellent, safe), Self.highest))
+    }
 }
 
 enum Standing: String, Sendable {
@@ -50,6 +61,7 @@ struct AttendanceAdvice: Sendable {
 }
 
 func adviseAttendance(present: Int, total: Int, cutoffs: Cutoffs) -> AttendanceAdvice {
+    let cutoffs = cutoffs.valid
     guard total > 0 else {
         return AttendanceAdvice(standing: .noClasses, neededForSafe: 0, canSkip: 0, neededForExcellent: 0, canSkipExcellent: 0)
     }
@@ -81,8 +93,8 @@ func adviseAttendance(present: Int, total: Int, cutoffs: Cutoffs) -> AttendanceA
 func classesNeeded(present: Int, total: Int, percent: Int) -> Int {
     let shortfall = percent * total - 100 * present
     guard shortfall > 0 else { return 0 }
-    let gain = 100 - percent
-    guard gain > 0 else { return 0 }
+    // One missed class puts 100% out of reach. Cutoffs stop at 99 for that reason.
+    let gain = max(100 - percent, 1)
     return (shortfall + gain - 1) / gain
 }
 
@@ -160,13 +172,25 @@ struct TimetableDay: Identifiable, Codable, Equatable, Sendable {
     var id: String { day }
     let day: String
     let subjects: [TimetablePeriod]
+
+    /// The periods with a class in them, in order, and the subject's readable name.
+    func lessons(times: [(start: String, end: String)]?) -> [(period: TimetablePeriod, name: String)] {
+        subjects
+            .filter { period in
+                let name = TextFormat.splitSubject(period.subject).name
+                let isFree = name.isEmpty || name.lowercased().hasPrefix("free")
+                return !isFree && period.hour > 0 && period.hour <= times?.count ?? .max
+            }
+            .sorted { $0.hour < $1.hour }
+            .map { ($0, TextFormat.readable(TextFormat.splitSubject($0.subject).name)) }
+    }
 }
 
 struct TimetableResult: Codable, Equatable, Sendable {
     let timetable: [TimetableDay]
     let updatedAt: Date
 
-    func forDay(_ date: Date = Date(), calendar: Calendar = .current) -> TimetableResult {
+    func forDay(_ date: Date = Date(), calendar: Calendar = .gregorian) -> TimetableResult {
         if calendar.isDate(updatedAt, inSameDayAs: date) { return self }
         return TimetableResult(
             timetable: timetable.map { day in
@@ -185,7 +209,6 @@ struct TimetableResult: Codable, Equatable, Sendable {
 struct TodayScheduleItem: Identifiable, Sendable {
     var id: Int { hour }
     let hour: Int
-    let code: String
     let name: String
     let timeText: String
     let isNow: Bool
@@ -364,7 +387,7 @@ enum TextFormat {
 
 func parseEtlabDate(_ raw: String) -> Date? {
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    let calendar = Calendar.current
+    let calendar = Calendar.gregorian
 
     if let regex = try? NSRegularExpression(pattern: "^(\\d{4})-(\\d{1,2})-(\\d{1,2})"),
        let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..<trimmed.endIndex, in: trimmed)),
@@ -386,18 +409,31 @@ func parseEtlabDate(_ raw: String) -> Date? {
     return nil
 }
 
-func isoDateString(_ date: Date, calendar: Calendar = .current) -> String {
+func isoDateString(_ date: Date, calendar: Calendar = .gregorian) -> String {
     let c = calendar.dateComponents([.year, .month, .day], from: date)
     return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
 }
 
-func etlabDayKey(_ date: Date, calendar: Calendar = .current) -> String? {
-    switch calendar.component(.weekday, from: date) {
-    case 2: "M"
-    case 3: "T"
-    case 4: "W"
-    case 5: "Th"
-    case 6: "F"
-    default: nil
+/// Etlab's names for the weekdays, by their number in `Calendar`.
+private let etlabDayKeys = [2: "M", 3: "T", 4: "W", 5: "Th", 6: "F"]
+
+func etlabDayKey(_ date: Date, calendar: Calendar = .gregorian) -> String? {
+    etlabDayKeys[calendar.component(.weekday, from: date)]
+}
+
+func etlabWeekday(_ key: String) -> Int? {
+    etlabDayKeys.first { $0.value == key }?.key
+}
+
+/// "Updated just now", "Updated 12 min ago", and the day once it wasn't today.
+func updatedText(_ date: Date, now: Date = Date(), calendar: Calendar = .gregorian) -> String {
+    let minutes = Int(now.timeIntervalSince(date) / 60)
+    if minutes < 1 { return "Updated just now" }
+    if minutes < 60 { return "Updated \(minutes) min ago" }
+    let time = date.formatted(date: .omitted, time: .shortened)
+    if calendar.isDate(date, inSameDayAs: now) { return "Updated at \(time)" }
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
+        return "Updated yesterday at \(time)"
     }
+    return "Updated \(date.formatted(.dateTime.day().month(.abbreviated))) at \(time)"
 }
