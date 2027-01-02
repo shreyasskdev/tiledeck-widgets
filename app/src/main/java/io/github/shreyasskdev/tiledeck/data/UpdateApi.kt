@@ -1,7 +1,6 @@
 package io.github.shreyasskdev.tiledeck.data
 
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -36,12 +35,7 @@ interface UpdateApi {
         fun pointerUrl(): String = POINTER_URL
 
         fun create(): UpdateApi {
-            val logging = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
-            }
-
             val client = OkHttpClient.Builder()
-                .addInterceptor(logging)
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
                 .build()
